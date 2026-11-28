@@ -79,6 +79,20 @@ final class NationalFiscalWorldStore
             require_once __DIR__.'/NationalBudgetCommands.php';
             $policies=NationalBudgetCommands::active($db,$world,$target);$s['budget_scenarios']=$policies;
         }
+        $bridge=null;
+        if($r['config']['version']===self::VERSION){
+            $row=self::query($db,"SELECT state_json,state_sha FROM wp_institutional_states WHERE world_id=? AND country_code='DE'",[$world])->fetch(\PDO::FETCH_ASSOC);
+            if($row!==false){
+                require_once __DIR__.'/InstitutionalSimulation.php';
+                $i=InstitutionalSimulation::restore(json_decode($row['state_json'],true,64,JSON_THROW_ON_ERROR));
+                $snap=$i->snapshot();
+                if($snap['world_id']!==$world||$snap['day']!==$target||!hash_equals($row['state_sha'],$i->hash()))throw new \DomainException('Invalid federal budget checkpoint');
+                if(($snap['german_federal_budget']['version']??null)===GermanFederalBudget::COMPLETE){
+                    $bridge=GermanBudgetCompletion::bridge($snap['german_federal_budget'],$target);
+                    $s['german_federal_bridge']=$bridge;
+                }
+            }
+        }
         foreach($r['config']['countries'] as $cc=>$c){
             $annual=$c['annual'];
             if($r['config']['version']!==self::LEGACY){
@@ -92,11 +106,12 @@ final class NationalFiscalWorldStore
             $policy=$policies[$cc]??null;
             $referenceDue=NationalFiscalCalendar::daily($annual['primary_due'],$target);
             if($policy!==null)$annual=NationalBudgetCommands::apply($annual,$policy);
-            $t=NationalFiscalCalendar::tick($s['countries'][$cc],$target,$annual,$c['principal_schedule'],$c['ceiling']);
+            $adjust=$cc==='DE'&&$bridge!==null?['other_received'=>$bridge['other_received'],'primary_due'=>$bridge['primary_due']]:[];
+            $t=NationalFiscalCalendar::tick($s['countries'][$cc],$target,$annual,$c['principal_schedule'],$c['ceiling'],$adjust);
             $shortfall=$t['newly_due']['primary_due']-min($t['newly_due']['primary_due'],$t['settlement']['cash_subledger']['executed_flows']['primary_paid']);
             if($r['config']['version']===self::FORECAST)$s['macro'][$cc]=NationalInvestitureForecast::step($s['macro'][$cc],$c['opening_forecast'],$t['newly_due']['primary_due']-$t['settlement']['cash_subledger']['executed_flows']['primary_paid']);
             if(in_array($r['config']['version'],[self::HOUSEHOLD,self::VERSION],true)){
-                if($policy!==null)$shortfall=$referenceDue-min($t['newly_due']['primary_due'],$t['settlement']['cash_subledger']['executed_flows']['primary_paid']);
+                if($policy!==null||$adjust!==[])$shortfall=$referenceDue-min($t['newly_due']['primary_due'],$t['settlement']['cash_subledger']['executed_flows']['primary_paid']);
                 if($economic===null)throw new \DomainException('Missing committed trade input');
                 $trade=NationalHouseholdMacro::trade($economic,$world,$cc,$target,$c['gdp_reference']);
                 $s['macro'][$cc]=NationalHouseholdMacro::step($s['macro'][$cc],$c['opening_forecast'],$shortfall,$trade);
@@ -121,7 +136,8 @@ final class NationalFiscalWorldStore
         NationalBudgetPreview::validate($params);
         $r=self::load($db,$world,$day);
         if($r===null||!in_array($r['config']['version'],[self::HOUSEHOLD,self::VERSION],true)||!isset($r['config']['countries'][$country]))return null;
-        if(isset($r['state']['budget_scenarios'][$country]))throw new \DomainException('Preview of an active scenario not supported');
+        if(isset($r['state']['budget_scenarios'][$country])||($country==='DE'&&($r['state']['german_federal_bridge']['bill_ids']??[])!==[]))
+            throw new \DomainException('Preview of an active scenario not supported');
         $c=$r['config']['countries'][$country];
         $trade=NationalHouseholdMacro::trade($economic,$world,$country,$day,$c['gdp_reference']);
         return ['country'=>$country,'state_sha256'=>$r['state_sha'],'config_sha256'=>$r['config_sha']]
@@ -162,7 +178,7 @@ final class NationalFiscalWorldStore
                 'active'=>$r['state']['budget_scenarios'][$country]??null,
                 'pending'=>NationalBudgetCommands::pending($db,$world,$country,$day)];
         }
-        return ['version'=>$r['config']['version'],'classification'=>'synthetic_normalized_general_government_fiscal_pilot','budget_scenario'=>$scenario,
+        return ['version'=>$r['config']['version'],'classification'=>'synthetic_normalized_general_government_fiscal_pilot','budget_scenario'=>$scenario,'federal_bridge'=>$country==='DE'?($r['state']['german_federal_bridge']??null):null,
             'opening_forecast'=>$r['config']['countries'][$country]['opening_forecast']??null,'macro'=>$r['state']['macro'][$country]??null,'household'=>$r['state']['households'][$country]??null,
             'country'=>$country,'day'=>$day,'unit'=>$r['config']['unit'],'reference_gdp_units'=>self::BASE,
             'state'=>$r['state']['countries'][$country],'last_flows'=>$r['state']['last_flows'][$country]??null,

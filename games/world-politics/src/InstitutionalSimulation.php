@@ -460,11 +460,11 @@ final class InstitutionalSimulation
         if($this->state['country_code']!=='FR'||isset($this->state['legislation'])||$this->state['events']!==[])throw new \DomainException('Career legislation bootstrap only');
         $l=new BicameralLegislation($this->state['world_id'],$this->state['day']);$l->enablePreciseUnits();$l->enableCareerOrdinary($edition);$this->state['legislation']=$l->snapshot();
     }
-    public function enableGermanFederalBudget(bool $autonomousBallot=false):void{
+    public function enableGermanFederalBudget(bool $autonomousBallot=false,bool $complete=false):void{
         if($this->state['country_code']!=='DE'||isset($this->state['german_federal_budget'])||$this->state['events']!==[])
             throw new \DomainException('German federal budget bootstrap only');
         if($autonomousBallot&&!isset($this->state['electoral'],$this->state['foreign_recurring']))throw new \DomainException('German ballot requires national electoral clock');
-        $this->state['german_federal_budget']=(new GermanFederalBudget($this->state['world_id'],$this->state['day'],$this->state['accountability']['seats']['bundestag']))->snapshot();
+        $this->state['german_federal_budget']=(new GermanFederalBudget($this->state['world_id'],$this->state['day'],$this->state['accountability']['seats']['bundestag'],$complete?GermanFederalBudget::COMPLETE:GermanFederalBudget::VERSION))->snapshot();
         if($autonomousBallot)$this->state['german_budget_ballot']=GermanBudgetBallot::VERSION;
     }
     public function legislation(string $role,string $action,array $payload,string $commandId):array
@@ -606,6 +606,10 @@ final class InstitutionalSimulation
             foreach(GermanBudgetBallot::due($this->state) as $e){
                 $this->legislation('legislation_clerk','legislation_evidence',$e,$e['evidence_id']);
             }
+        }
+        if(isset($this->state['german_budget_ballot'])&&$this->state['legislature']==='sitting'){
+            foreach(GermanBudgetCompletion::due($this->state) as $e)
+                $this->legislation('legislation_clerk','legislation_evidence',$e,$e['evidence_id']);
         }
         if(isset($this->state['us_presidential']))$this->state=UsPresidentialElection::advance($this->state);
         if(isset($this->state['senate']))$this->state['senate']=FrenchSenateCycle::project($this->state['world_id'],$targetDay);

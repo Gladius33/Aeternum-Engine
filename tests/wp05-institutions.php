@@ -153,3 +153,38 @@ $draftState=$deBudget->snapshot();$draftState['electoral']=['status'=>'scheduled
 wp5($ballotClass::electorate($draftState)['kind']==='historical_opening_scenario','German opening historical fixture classification');
 $draftState['accountability']['status']='caretaker';
 wp5($ballotClass::electorate($draftState)===null,'German no automatic vote under caretaker status');
+
+
+// WP130 complete restricted federal route: weighted Länder, independent
+// objection majority, conservative fiscal gate and normalized allocation.
+$completion=\Aeternum\WorldPolitics\GermanBudgetCompletion::class;
+$gbClass=\Aeternum\WorldPolitics\GermanFederalBudget::class;
+wp5(array_sum($completion::LAND_VOTES)===69&&count($completion::LAND_VOTES)===16,'German Bundesrat weighted state roster');
+$full=new $gbClass('de-full-fixture','2027-05-14',100,$gbClass::COMPLETE);
+$p=['fiscal_year'=>2027,'receipts_delta_cents'=>49098000000,'expense_delta_cents'=>49098000000,'financing_delta_cents'=>0];
+$full->draft('federal_government','budget-full',$p);
+$full->advance('2027-06-04');
+$base=['world_id'=>'de-full-fixture','country'=>'DE','bill_id'=>'budget-full'];
+$cert=static fn($kind,$day,$id,$extra=[])=>$base+['kind'=>$kind,'day'=>$day,'evidence_id'=>$id]+$extra;
+$full->certify('legislation_clerk',$cert('bundestag_vote','2027-06-04','v1',['yes'=>60,'no'=>35,'abstain'=>5,'absent'=>0]));
+$full->advance('2027-06-25');
+$land=array_fill_keys(array_keys($completion::LAND_VOTES),'yes');
+$full->certify('legislation_clerk',$cert('bundesrat_mediation_ballot','2027-06-25','m1',['land_votes'=>$land]));
+$full->advance('2027-07-02');$full->certify('legislation_clerk',$cert('mediation_closed_no_amendment','2027-07-02','m2'));
+$full->advance('2027-07-17');$full->certify('legislation_clerk',$cert('bundesrat_objection_ballot','2027-07-17','o1',['land_votes'=>$land]));
+$blocked=$gbClass::restore($full->snapshot());
+$blocked->certify('legislation_clerk',$cert('bundestag_override','2027-07-17','o2',['yes'=>60,'no'=>40,'abstain'=>0,'absent'=>0]));
+wp5($blocked->snapshot()['bills']['budget-full']['status']==='rejected','German two thirds objection not overridden by simple majority');
+$full->certify('legislation_clerk',$cert('bundestag_override','2027-07-17','o2',['yes'=>70,'no'=>30,'abstain'=>0,'absent'=>0]));
+$full->advance('2027-07-18');$full->certify('legislation_clerk',$cert('promulgation','2027-07-18','p1',['publication_ref'=>'sim-gazette-full','fiscal_constraints_reviewed'=>true]));
+wp5($gbClass::restore($full->snapshot())->snapshot()===$full->snapshot(),'German extended route exact replay');
+$sum=0;$date=new DateTimeImmutable('2027-07-19');while($date->format('Y')==='2027'){
+    $b=$completion::bridge($full->snapshot(),$date->format('Y-m-d'));$sum+=$b['primary_due'];
+    wp5($b['other_received']===$b['primary_due'],'German balanced daily bridge');
+    $date=$date->modify('+1 day');
+}
+wp5($sum===100000&&$completion::bridge($full->snapshot(),'2028-01-01')['primary_due']===0,'German exact allocation and fiscal year cutoff');
+$full->advance('2027-07-19');$auth=$completion::authorized($full->snapshot());
+wp5($auth['expense_cents']===$completion::EXPENSE_CENTS+$p['expense_delta_cents']&&$auth['net_credit_cents']===$completion::CREDIT_CENTS,'German federal authorization separate from cash');
+$unsafe=array_replace($full->snapshot()['bills']['budget-full'],['financing_delta_cents'=>1]);
+wp5(!$completion::fiscalReview($unsafe,[],'2027-07-19'),'German increased credit blocked without full review');

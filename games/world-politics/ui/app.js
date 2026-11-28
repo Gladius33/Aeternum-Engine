@@ -197,9 +197,15 @@ async function internationalDashboard(){
    line($('international-observations'),'Délais du pilote','21 jours de consultation du Bundesrat puis fenêtre de médiation de 21 jours.');
    line($('international-observations'),'Textes enregistrés',String(g.bills.length)+' (Assemblée fictive de '+g.bundestag_seats+' sièges)');
    for(const b of g.bills)line($('international-observations'),'Texte '+b.id,b.status+' — '+b.fiscal_year+' ; sans écriture comptable automatique');
-   line($('international-observations'),'Autorité','Dépôt fédéral uniquement ; médiation, objections et contrôle budgétaire intégral non implémentés.');
+   line($('international-observations'),'Autorité',g.completion_model?'Dépôt fédéral, votes et médiation simulés ; contrôle prudent des emprunts, périmètre primaire externe uniquement.':'Dépôt fédéral uniquement ; médiation et contrôle intégral non implémentés.');
+   if(g.authorized_envelope){
+    const fmtCents=v=>fmt.format(v/100)+' €';
+    line($('international-observations'),'Enveloppe fédérale 2027 autorisée (scénario)',fmtCents(g.authorized_envelope.expense_cents));
+    line($('international-observations'),'Emprunt net autorisé (scénario)',fmtCents(g.authorized_envelope.net_credit_cents));
+    line($('international-observations'),'Hypothèse de consolidation','Variations de recettes externes et de dépenses primaires externes, hors transferts internes, intérêts et opérations financières ; aucun nouvel emprunt autorisé par ce pilote.');
+   }
    if(g.ballot_model)line($('international-observations'),'Vote','Simulation indépendante sur sièges historiques normalisés ou résultats électoraux du jeu ; aucune prédiction réelle.');
-   if(g.public_player_authority){
+   if(g.public_player_authority&&(!g.completion_model||d.day.startsWith('2027-'))){
     const form=el('section');form.append(el('h4','Déposer une loi de finances rectificative'));
     const amount=label=>{const l=el('label',label);const x=el('input');x.type='number';x.step='1';x.min='-100000000000';x.max='100000000000';x.value='0';l.append(x);form.append(l);return x;};
     const receipts=amount('Variation des recettes (€ entiers)');const expenses=amount('Variation des dépenses (€ entiers)');
@@ -233,7 +239,8 @@ async function internationalDashboard(){
     const p=scenario.active||scenario.pending;
     line($('international-observations'),'Scénario budgétaire expérimental',p.effective_day+' → '+p.expires_day_exclusive+' (fin exclue) ; recettes '+p.receipts_change_bps/100+' %, dépenses '+p.primary_spending_change_bps/100+' % ; aucune loi adoptée');
    }
-   if(['wp130-normalized-fiscal-world-v3','wp130-normalized-fiscal-world-v4'].includes(ledger.version)&&!scenario?.active){
+   if(ledger.federal_bridge?.bill_ids?.length)line($('international-observations'),'Ajustement fédéral quotidien',fmt.format(ledger.federal_bridge.other_received)+' recettes / '+fmt.format(ledger.federal_bridge.primary_due)+' dépenses (unités normalisées)');
+   if(['wp130-normalized-fiscal-world-v3','wp130-normalized-fiscal-world-v4'].includes(ledger.version)&&!scenario?.active&&!ledger.federal_bridge?.bill_ids?.length){
     const panel=el('section');panel.append(el('h3','Étude budgétaire sur un an'));
     panel.append(el('p','Variation relative des enveloppes annuelles ; aucune mesure adoptée. Coefficients non calibrés.'));
     const choices=[[-1000,'−10 %'],[-500,'−5 %'],[0,'Sans changement'],[500,'+5 %'],[1000,'+10 %']];

@@ -248,6 +248,7 @@ ck102(call102('POST','/universes/'.$no.'/german-budget-draft',$draft130,2,['idem
 $latestDe130=call102('GET','/universes/'.$no.'/international',null,2);
 $ownDe130=array_values(array_filter($latestDe130['body']['countries'],fn($r)=>$r['is_you']))[0];
 ck102(count($ownDe130['federal_budget_procedure']['bills'])===1&&$ownDe130['federal_budget_procedure']['ballot_model']['historical_election']==='2025-02-23','WP130 German draft visible and historical ballot provenance');
+ck102($deView['federal_budget_procedure']['completion_model']['expense_cents']===55594000000000&&$deView['federal_budget_procedure']['authorized_envelope']['net_credit_cents']===12297000000000,'WP130 source-based federal 2027 budget reference');
 $current130=$ivDe['body']['national_fiscal_ledger']['current_fiscal_ratios'];
 ck102($current130['nominal_output_reference_units']===1000000000&&$current130['gross_debt_bps']===intdiv($ivDe['body']['national_fiscal_ledger']['state']['stocks']['gross_debt'],100000)&&!$current130['rankable'],'WP130 authenticated opening current fiscal ratios');
 $budgetParams130=['receipts_change_bps'=>500,'primary_spending_change_bps'=>-500];
@@ -353,6 +354,7 @@ ck102($fst['last_flows']['DE']['newly_due']['other_received']===$policyDue130&&$
 $g130=$db->prepare("SELECT state_json FROM wp_institutional_states WHERE world_id=? AND country_code='DE'");$g130->execute([$world]);
 $gstate130=json_decode($g130->fetchColumn(),true,64,JSON_THROW_ON_ERROR);
 ck102($gstate130['german_federal_budget']['bills'][$draftResponse130['body']['bill']['id']]['status']==='filed','WP130 no premature German vote on first shared day');
+ck102($fst['german_federal_bridge']['bill_ids']===[]&&$fst['german_federal_bridge']['primary_due']===0,'WP130 no federal cash effect before promulgation');
 $firstSha=$fr['state_sha'];ck102($scheduler->tick($world)['status']==='not_due','fiscal ledger not advanced before next deadline');$fq->execute([$world]);ck102($fq->fetch(PDO::FETCH_ASSOC)['state_sha']===$firstSha,'fiscal state cannot consume credit twice');
 $dip103=call102('GET',$root.'/diplomacy',null,8);
 ck102($dip103['status']===200,'WP103 shared diplomacy after tick');

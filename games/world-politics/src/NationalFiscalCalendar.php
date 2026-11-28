@@ -41,7 +41,7 @@ final class NationalFiscalCalendar
     /** Advance exactly one contiguous day. Principal arrears are already
      * included in gross debt. Credit is a bounded facility for the scenario,
      * not an inferred market offer; no reuse after draw. */
-    public static function tick(array $state,string $day,array $annual,array $principalSchedule,int $ceiling):array
+    public static function tick(array $state,string $day,array $annual,array $principalSchedule,int $ceiling,array $adjustments=[]):array
     {
         self::amounts($annual,self::ANNUAL);
         $date=self::date($day);
@@ -59,6 +59,11 @@ final class NationalFiscalCalendar
                 throw new \DomainException('Invalid scheduled principal');
         }
         $fresh=[];foreach(self::ANNUAL as $key)$fresh[$key]=self::daily($annual[$key],$day);
+        foreach($adjustments as $k=>$v){
+            if(!in_array($k,['other_received','primary_due'],true)||!is_int($v)||$fresh[$k]+$v<0||$fresh[$k]+$v>self::MAX)
+                throw new \DomainException('Invalid certified daily fiscal adjustment');
+            $fresh[$k]+=$v;
+        }
         $fresh['principal_due']=$principalSchedule[$day]??0;
         $due=$fresh;
         foreach(['primary','interest','principal'] as $key)$due[$key.'_due']+=$arrears[$key];
