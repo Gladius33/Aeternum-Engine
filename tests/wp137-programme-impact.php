@@ -37,6 +37,19 @@ no137(fn()=>A::report($l,$d,$e,array_replace($dip,['world_id'=>'world-other'])))
 $old=array_replace($l,['day'=>'2027-05-14']);
 $legacy=A::report($old,$d,$e,$dip,$day);
 ck137($legacy['day']===$day&&$legacy['institutional_event_day']==='2027-05-14'&&$legacy['points_reported']===50,'Legacy journal date is not world clock');
+$beforeAdmission=A::report($old,$d,$e,$dip,$day);
+$afterAdmission=A::report($l,$d,$e,$dip,$day);
+ck137($beforeAdmission['institutional_event_day']<$afterAdmission['institutional_event_day'],'Institutional event date can advance independently');
+unset($beforeAdmission['institutional_event_day'],$afterAdmission['institutional_event_day']);
+ck137($beforeAdmission===$afterAdmission,'Independent institutional metadata does not reset economy or indicators');
+$trade=$e;
+$trade['policies']=[
+    ['from'=>'state_de','to'=>'state_us','status'=>'effective'],
+    ['from'=>'state_fr','to'=>'state_de','status'=>'proposed'],
+    ['from'=>'state_fr','to'=>'state_us','status'=>'effective'],
+    ['from'=>'state_de','to'=>'state_fr','status'=>'effective']
+];
+ck137(A::report($l,$d,$trade,$dip,$day)['indicators']['trade_effective']===2,'Only effective restrictions involving France are counted');
 $prior=array_replace($l,['day'=>'2027-06-30']);
 ck137(A::report($prior,$d,$e,$dip,$day)['institutional_event_day']==='2027-06-30','Participation journal prior day supported');
 no137(fn()=>A::report(array_replace($l,['day'=>'2027-07-02']),$d,$e,$dip,$day));

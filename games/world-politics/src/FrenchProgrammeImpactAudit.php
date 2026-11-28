@@ -108,7 +108,7 @@ final class FrenchProgrammeImpactAudit
             'social_budget_bills'=>$billCount($finance,'social-budget-'),
             'foreign_replies'=>$foreign,'foreign_pending'=>$pending,
             'eu_decisions'=>isset($econ['eu_trade_decisions'])?count($econ['eu_trade_decisions']):null,
-            'trade_effective'=>count(array_filter($econ['policies'],fn($p)=>$p['status']==='effective'))
+            'trade_effective'=>count(array_filter($econ['policies'],fn($p)=>$p['status']==='effective'&&(($p['from']??null)==='state_fr'||($p['to']??null)==='state_fr')))
         ];
         $source=FrenchMovementDocumentReview::report();$rows=[];$proxy=WageFloorRegime::POLICY;
         foreach($source['documents'] as $doc)foreach($doc['points'] as $point){

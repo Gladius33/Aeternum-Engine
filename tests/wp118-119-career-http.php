@@ -376,7 +376,13 @@ ck($public2['status']===201&&$public2['body']['world_id']===$pw&&$public2['body'
 $lateEconomic=req('GET',$pp.'/economy',null,$t2);
 ck($lateEconomic['status']===200&&$lateEconomic['body']['score_preview']['series']===[],'late join owns no presidential score');
 unset($lateEconomic['body']['score_preview'],$shared['body']['score_preview']);
-ck($lateEconomic===$shared,'late career admission does not reset shared economy');
+// Admission adds a signed institutional event but does not alter the economy,
+// indicators, programme coverage or actual published day.
+$oldEventDay=$shared['body']['programme_impact_audit']['institutional_event_day'];
+$newEventDay=$lateEconomic['body']['programme_impact_audit']['institutional_event_day'];
+ck($newEventDay===$lateEconomic['body']['day']&&$oldEventDay<=$newEventDay,'Late admission updates only institutional event metadata');
+unset($lateEconomic['body']['programme_impact_audit']['institutional_event_day'],$shared['body']['programme_impact_audit']['institutional_event_day']);
+ck($lateEconomic===$shared,'late career admission does not reset shared economy or change impact indicators');
 ck(req('GET',$pp.'/career',null,$t2)['body']['mandates']===[],'late join cannot acquire occupied presidency');
 ck(req('GET',$pp.'/career',null,$t2)['body']['score_progress']['admission_mode']==='late_takeover','late career league distinguished');
 for($n=3;$n<=8;$n++){
