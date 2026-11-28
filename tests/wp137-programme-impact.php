@@ -11,6 +11,10 @@ $d=['world_id'=>$world,'day'=>$day,'days'=>[],'balance'=>0,'policies'=>[]];
 $e=['world_id'=>$world,'day'=>$day,'policies'=>[],'eu_trade_decisions'=>[]];
 $r=A::report($l,$d,$e);
 ck137(count($r['points'])===50&&count(array_unique(array_column($r['points'],'id')))===50,'All numbered points once');
+$proof=$r['historical_partial_counterfactual'];
+ck137($proof['run_id']==='46194324867'&&$proof['days']===365&&$proof['rejected_equals_control']&&!$proof['full_programme_certified'],'Recorded isolated successful test only');
+ck137($proof['selected_files_match']===($proof['changed_or_missing_selected_files']===[])&&!$proof['all_dependencies_certified']&&!$proof['current_world_certified'],'Historical evidence cannot certify a new world');
+ck137(count(array_filter($r['points'],fn($p)=>$p['historical_partial_counterfactual']!==null))===1,'Exactly one source point has partial counterfactual evidence');
 ck137($r['indicators']['public_revenue']===null&&$r['indicators']['foreign_replies']===null&&$r['indicators']['cash']===0,'Unknown versus actual zero');
 foreach($r['points'] as $p)ck137(!$p['effect_attributed_to_point']&&!$p['programme_fully_implemented']&&$p['independent_counterfactual_required'],'No attribution from shared observations');
 $dip=['world_id'=>$world,'day'=>$day,'proposals'=>[

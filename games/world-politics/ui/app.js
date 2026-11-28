@@ -118,6 +118,12 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
   const section=el('details');section.append(el('summary','Audit de couverture et conséquences — '+audit.points_reported+' points'));
   line(section,'Jour observé',audit.day);line(section,'Dernier événement institutionnel enregistré',audit.institutional_event_day);
   line(section,'Limite','Indicateurs communs, aucune causalité spécifique déduite et aucune admission de candidat.');
+  const proof=audit.historical_partial_counterfactual;
+  if(proof){
+   line(section,'Test historique isolé',proof.days+' jours ; '+proof.post_activation_days+' après activation ; rejet identique au témoin.');
+   line(section,'Empreintes sélectionnées',proof.selected_files_match?'Correspondance des fichiers sélectionnés':'Fichiers modifiés ou absents : nouveau test requis.');
+   line(section,'Périmètre','Réforme salariale partielle uniquement ; aucune certification du monde actuel ni des 50 points.');
+  }
   const states={no_executable_mapping:'Pas de mesure exécutable validée',partial_proxy_active:'Mesure partielle active',not_proposed:'Non proposée',pending_legal_authorization:'Autorisation en attente',authorized_not_active:'Autorisée, non active'};
   const keys={constitution:'Révision constitutionnelle',assembly:'Assemblée',government:'Gouvernement',deputy_count:'Députés actifs',currency:'Devise',cash:'Trésorerie (centimes)',public_revenue:'Recettes (centimes)',public_expense:'Dépenses (centimes)',worker_pressure:'Pression actifs',retired_pressure:'Pression retraités',gdp:'PIB réel (centimes)',debt:'Dette (centimes)',interest:'Intérêts (centimes)',price_index:'Indice des prix',unemployment:'Chômage (points de base)',population:'Population',service_funding:'Financement des services (pb)',health_unserved:'Demande hospitalière non satisfaite',school_unserved:'Élèves non servis',pensions:'Retraités (proxy)',wage_regime:'Régime salarial',wage_floor:'Minimum net (centimes)',firm_capacity:'Capacité des entreprises (pb)',industrial_investment:'Investissement industriel (centimes)',public_equity:'Participations publiques (centimes)',finance_bills:'Projets de finances',defense_budget_bills:'Projets défense',social_budget_bills:'Projets sociaux',foreign_replies:'Réponses étrangères aux propositions françaises',foreign_pending:'Propositions en attente',eu_decisions:'Décisions européennes',trade_effective:'Restrictions commerciales actives'};
   for(const d of ['programme','manifesto']){

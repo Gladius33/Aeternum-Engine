@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Aeternum\WorldPolitics;
 require_once __DIR__.'/FrenchMovementDocumentReview.php';
 require_once __DIR__.'/WageFloorRegime.php';
+require_once __DIR__.'/FrenchIsolatedPolicyEvidence.php';
 
 /** Read-only observability of a committed fictional world. Shared indicators
  * are not causal effects of a source document. Missing models are explicit. */
@@ -110,7 +111,7 @@ final class FrenchProgrammeImpactAudit
             'eu_decisions'=>isset($econ['eu_trade_decisions'])?count($econ['eu_trade_decisions']):null,
             'trade_effective'=>count(array_filter($econ['policies'],fn($p)=>$p['status']==='effective'&&(($p['from']??null)==='state_fr'||($p['to']??null)==='state_fr')))
         ];
-        $source=FrenchMovementDocumentReview::report();$rows=[];$proxy=WageFloorRegime::POLICY;
+        $source=FrenchMovementDocumentReview::report();$rows=[];$proxy=WageFloorRegime::POLICY;$evidence=FrenchIsolatedPolicyEvidence::report();
         foreach($source['documents'] as $doc)foreach($doc['points'] as $point){
             $id=$doc['id'].':'.$point['point'];$keys=self::DOMAIN_METRICS[$point['domain']]??throw new \LogicException('Unmapped observation domain');
             $available=array_values(array_filter($keys,fn($k)=>$values[$k]!==null));
@@ -126,6 +127,7 @@ final class FrenchProgrammeImpactAudit
                 'missing_indicators'=>array_values(array_diff($keys,$available)),
                 'effect_attributed_to_point'=>false,'programme_fully_implemented'=>false,
                 'independent_counterfactual_required'=>true,
+                'historical_partial_counterfactual'=>$mapped?$evidence['run_id']:null,
                 'source_policy'=>$mapped?$proxy:null,'legal_authorization_observed'=>$policy!==null&&$policy['authorized_on']!==null,
                 'limitations'=>array_values(array_filter([
                     $review?'independent_rights_and_constitutional_review_required':null,
@@ -137,7 +139,7 @@ final class FrenchProgrammeImpactAudit
         }
         return ['version'=>self::VERSION,'world_id'=>$w,'day'=>$day,'source_sha'=>$source['reference_sha'],
             'classification'=>'fictional_world_observation_not_causal_forecast','institutional_event_day'=>$ledger['day'],
-            'points'=>$rows,'indicators'=>$values,'points_reported'=>count($rows),'fully_implemented_points'=>0,
+            'points'=>$rows,'indicators'=>$values,'historical_partial_counterfactual'=>$evidence,'points_reported'=>count($rows),'fully_implemented_points'=>0,
             'observed_points'=>count(array_filter($rows,fn($p)=>$p['indicators']!==[])),
             'missing_channels'=>['programme_specific_foreign_reactions','independent_point_counterfactuals','policing_and_security_outcomes','operational_military_readiness','rights_violation_outcomes'],
             'candidate_admission_granted'=>false,'changes_world_state'=>false];
