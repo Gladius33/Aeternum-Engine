@@ -264,6 +264,7 @@ ck(req('POST',$pp.'/diplomacy',$dp,$etoken,'career-diplomacy-fixture-01',$dc['bo
 ck(req('POST',$pp.'/diplomacy',$dp+['from'=>'state_de'],$etoken,'career-diplomacy-spoof-01',$dc['body']['etag'])['status']===409,'France V1 actor spoof denied');
 ck(req('GET',$pp.'/diplomacy',null,$etoken)['body']['offers'][0]['from']==='state_fr','France V1 French origin bound by server');
 require_once __DIR__.'/../games/world-politics/src/FrenchV1Release.php';
+require_once __DIR__.'/../games/world-politics/src/PlayableScope.php';
 $oldRelease=getenv('WP_RELEASE_PROFILE');putenv('WP_RELEASE_PROFILE=fr-v1');
 try{
     $release=\Aeternum\WorldPolitics\FrenchV1Release::class;

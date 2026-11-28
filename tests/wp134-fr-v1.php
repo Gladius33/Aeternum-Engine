@@ -14,7 +14,7 @@ function event134(array $s,string $day,string $actor,array $p,string $op='fr_pro
 }
 $s=L::initial('world-fr-v1-test','FR','career','2027-05-14');$s['cabinet_autonomy']=L::CABINET_V6;
 P::enable($s,event134($s,'2027-05-14','career-constitutional-clerk',['version'=>P::VERSION],'fr_v1_enable'));
-foreach(['president'=>['p','president.request_dissolution','president.request_revision'],'prime-minister'=>['pm','government.coordinate'],'deputy-1'=>['dep','assembly.vote','assembly.propose'],'minister-economy'=>['min','ministry.economy.propose']] as $o=>$v){
+foreach(['president'=>['p','president.request_dissolution','president.request_revision'],'prime-minister'=>['pm','government.coordinate','government.request_confidence','government.present_resignation'],'deputy-1'=>['dep','assembly.vote','assembly.propose'],'minister-economy'=>['min','ministry.economy.propose']] as $o=>$v){
     $id='m-'.$v[0];$s['careers'][$v[0]]=['account'=>'acct-'.$v[0]];$s['active'][$o]=$id;
     $s['mandates'][$id]=['id'=>$id,'office'=>$o,'career'=>$v[0],'generation'=>1,'start'=>'2027-05-14','expires'=>'2032-05-14','end'=>null,'interim'=>false,'powers'=>array_slice($v,1)];
 }
@@ -47,4 +47,26 @@ $act($s,'2027-10-01','pm','file_budget',$options[0]['id']);ck134(F::view($s,'202
 for($i=0;$i<6;$i++){$flow=F::view($s,'2027-10-01')['flow'];if($flow===null)break;$auto($s,$flow['next_on']);}
 $b=F::view($s,'2027-12-01')['bills'][0];ck134(in_array($b['status'],['published','rejected'],true),'Budget terminal');
 if($b['status']==='published')ck134($b['effective_on']==='2028-01-01','No immediate appropriation');
+$s=$original;
+$act($s,'2027-06-17','pm','request_confidence');
+ck134(P::due($s,'2027-06-19')===null,'Confidence cannot settle prematurely');
+$act($s,'2027-06-18','dep','vote_confidence','yes');
+try{$act($s,'2027-06-18','dep','vote_confidence','no');throw new RuntimeException('Duplicate confidence vote');}catch(DomainException $expected){}
+try{$act($s,'2027-06-18','dep','file_censure');throw new RuntimeException('Concurrent responsibility proceedings');}catch(DomainException $expected){}
+$auto($s,'2027-06-20');$conf=$s['fr_v1']['confidence'];
+ck134(in_array($conf['status'],['approved','rejected'],true)&&($conf['status']==='approved')===($conf['result']['yes']>$conf['result']['no']),'Expressed confidence majority');
+$s=$original;$res=$act($s,'2027-06-17','pm','present_resignation');
+ck134($res['reason']==='resignation'&&in_array('prime-minister',$res['close'],true)&&in_array('minister-economy',$res['close'],true),'Government resignation closes cabinet');
+$s=$original;$day='2027-06-17';
+$rev=new \Aeternum\WorldPolitics\ConstitutionalRevision($s['world'],$day);$rp=$rev->draft('congress-test','remove-presidential-term-limit');
+$cert=function(string $kind,array $data)use($rev,$s,$day){return $rev->certify(['world_id'=>$s['world'],'country'=>'FR','day'=>$day,'evidence_id'=>'test-'.substr(hash('sha256',L::json([$kind,$data])),0,32),'revision_id'=>'congress-test','kind'=>$kind,'procedure_certified'=>true,'data'=>$data]);};
+$cert('file',['initiative'=>'government_project','sponsor'=>'president','prime_minister_proposal'=>true,'republican_form_preserved'=>true]);
+foreach(['assembly','senate'] as $ch)$cert('chamber_vote',['chamber'=>$ch,'text_sha'=>$rp['text_sha'],'yes'=>100,'no'=>20,'abstain'=>0,'blank_invalid'=>0]);
+$s['fr_v1']['revision_json']=json_encode($rev->snapshot(),JSON_THROW_ON_ERROR);
+$s['fr_v1']['revision']=['id'=>'congress-test','template'=>'remove-presidential-term-limit','sponsor'=>'m-pm','stage'=>'await_referendum','next_on'=>$day,'votes'=>[]];
+try{$act($s,$day,'dep','choose_congress');throw new RuntimeException('Deputy selected Congress');}catch(DomainException $expected){}
+$act($s,$day,'p','choose_congress');$act($s,'2027-06-18','dep','vote_congress','yes');
+$auto($s,'2027-07-17');$r=json_decode($s['fr_v1']['revision_json'],true,64,JSON_THROW_ON_ERROR)['procedures']['congress-test'];$ballot=$r['final_vote'];
+ck134($r['route']==='congress'&&$ballot['threshold']===intdiv(3*$ballot['expressed']+4,5)&&$s['constitution_rules']['term_limit']===2,'Congress three fifths; no effect before publication');
+if($r['status']==='adopted'){$auto($s,'2027-07-18');ck134($s['constitution_rules']['term_limit']===null,'Congress adopted text published');}
 echo "PASS French V1 dissolution, censure, ordinary 49.3, constitutional initiative, finance procedure\n";

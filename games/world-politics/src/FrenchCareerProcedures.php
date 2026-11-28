@@ -53,6 +53,8 @@ final class FrenchCareerProcedures
         }
         $m=self::pending($v);
         if($m!==null&&(($s['active']['prime-minister']??null)!==$m['pm']||$pres===null||$day>=$m['resolve_on']))return 'resolve_motion';
+        $confidence=$v['confidence']??null;
+        if(($confidence['status']??null)==='pending'&&(($s['active']['prime-minister']??null)!==$confidence['pm']||$s['assembly']!=='active'||$pres===null||$day>=$confidence['resolve_on']))return 'resolve_confidence';
         if(self::revisionActive($v)&&$s['assembly']==='active'&&$pres!==null){
             $r=$v['revision'];$stage=$r['stage'];
             if($stage==='await_president'&&($s['active']['prime-minister']??null)!==$r['sponsor'])return 'withdraw_revision';
@@ -80,6 +82,18 @@ final class FrenchCareerProcedures
                 $m['stage']=$p['status']==='rejected'?'rejected':($stage==='assembly'?'senate':'await_referendum');$m['next_on']=self::shift($day,$stage==='assembly'?30:1);break;
             case 'await_referendum':
                 self::revisionEvidence($s,$r,$id,$day,'route',['route'=>'referendum','presidential_decision'=>true]);$m['stage']='referendum';$m['next_on']=self::shift($day,60);break;
+            case 'congress':
+                $a=[];$sen=[];
+                foreach($s['active'] as $o=>$mid){
+                    if(!isset($m['congress_votes'][$mid])||$s['mandates'][$mid]['expires']<=$day)continue;
+                    if(str_starts_with($o,'deputy-'))$a[(int)substr($o,7)]=$m['congress_votes'][$mid];
+                    if(str_starts_with($o,'senator-'))$sen[(int)substr($o,8)]=$m['congress_votes'][$mid];
+                }
+                $av=CareerLegislativeAutonomy::ballot($s['world'],$id.'-congress','assembly',$a);
+                $sv=CareerLegislativeAutonomy::ballot($s['world'],$id.'-congress','senate',$sen);
+                $votes=[];foreach($av as $k=>$n)$votes[$k]=$n+$sv[$k];
+                $p=self::revisionEvidence($s,$r,$id,$day,'ratify',['route'=>'congress','text_sha'=>$p['text_sha'],...$votes]);
+                $m['stage']=$p['status'];$m['next_on']=self::shift($day,1);break;
             case 'referendum':
                 $yes=32000+hexdec(substr(hash('sha256',$s['world'].'|'.$p['text_sha'].'|'.$p['base_version']),0,8))%16001;
                 $p=self::revisionEvidence($s,$r,$id,$day,'ratify',['route'=>'referendum','text_sha'=>$p['text_sha'],'yes'=>$yes,'no'=>80000-$yes,'abstain'=>0,'blank_invalid'=>1000]);
@@ -94,6 +108,11 @@ final class FrenchCareerProcedures
             default:throw new \DomainException('Revision stage unavailable');
         }
         $v['revision_json']=self::encode($r->snapshot());
+    }
+    private static function congressAllowed(array $v,string $day):bool{
+        if(($v['revision']['stage']??null)!=='await_referendum')return false;
+        $p=self::revision($v,$day)->snapshot()['procedures'][$v['revision']['id']];
+        return $p['initiative']==='government_project'&&$p['template']==='remove-presidential-term-limit';
     }
     private static function session(string $day):array{return ParliamentaryLifecycle::ordinarySession($day)??throw new \DomainException('Ordinary parliamentary session required');}
     private static function signatories(array $s,array $m,int $seat,string $session):array{
@@ -122,6 +141,14 @@ final class FrenchCareerProcedures
                 case 'withdraw_revision':$v['revision']['stage']='withdrawn';break;
                 case 'revision_step':self::revisionStep($s,$day);break;
                 case 'finance_step':FrenchCareerFinance::advance($s,$day);break;
+                case 'resolve_confidence':
+                    $c=&$v['confidence'];$c['resolved_on']=$day;
+                    if(($s['active']['prime-minister']??null)!==$c['pm']||$s['assembly']!=='active'||self::president($s,$day)===null){$c['status']='moot';break;}
+                    $choices=[];foreach($s['active'] as $o=>$mid)if(str_starts_with($o,'deputy-')&&isset($c['votes'][$mid])&&$s['mandates'][$mid]['expires']>$day)$choices[(int)substr($o,7)]=$c['votes'][$mid];
+                    $ballot=CareerLegislativeAutonomy::ballot($s['world'],$c['id'],'assembly',$choices);
+                    $c['result']=$ballot;$c['status']=$ballot['yes']>$ballot['no']?'approved':'rejected';
+                    if($c['status']==='rejected'){$reason='censure';foreach(array_keys($s['active']) as $o)if($o==='prime-minister'||str_starts_with($o,'minister-'))$close[]=$o;}
+                    break;
                 case 'resolve_motion':
                     $id=$v['pending_motion'];$m=&$v['motions'][$id];$m['resolved_on']=$day;$m['votes_for']=null;
                     if(($s['active']['prime-minister']??null)!==$m['pm']||self::president($s,$day)===null)$m['status']='moot';
@@ -140,8 +167,34 @@ final class FrenchCareerProcedures
         $has=fn(string $ability)=>CareerInstitutionLedger::allows($s,$actor,$mid,$gen,$ability,$day);
         $pres=$has('president.request_dissolution');$pm=$has('government.coordinate');$deputy=$has('assembly.vote');$senator=$has('senate.vote');
         self::check(self::president($s,$day)!==null&&$day<self::end(),'No ordinary constitutional authority during presidency vacancy or season end');
-        $pending=self::pending($v);
+        $pending=self::pending($v);$confidencePending=($v['confidence']['status']??null)==='pending';
+        if($confidencePending)self::check(!in_array($kind,['request_dissolution','confirm_dissolution','engage_49_3','file_censure'],true),'Confidence proceeding pending');
         switch($kind){
+            case 'request_confidence':
+                self::check($value===null&&$has('government.request_confidence')&&$s['assembly']==='active'&&$pending===null&&!$confidencePending&&
+                    !in_array($v['dissolution']['status']??null,['requested','consulted'],true)&&self::shift($day,3)<self::end()&&
+                    count(array_filter(array_keys($s['active']),fn($o)=>str_starts_with($o,'minister-')))>0,'Confidence request unavailable');
+                self::session($day);
+                self::check(($v['confidence']['requested_on']??null)!==$day,'Confidence already requested today');
+                $v['confidence']=['id'=>'confidence-'.substr(hash('sha256',$s['world'].'|'.$e['command']),0,40),'pm'=>$mid,'requested_on'=>$day,'resolve_on'=>self::shift($day,3),'status'=>'pending','votes'=>[],'result'=>null];
+                break;
+            case 'vote_confidence':
+                self::check($deputy&&$confidencePending&&$s['assembly']==='active'&&$day<$v['confidence']['resolve_on']&&in_array($value,['yes','no','abstain'],true)&&!isset($v['confidence']['votes'][$mid]),'Confidence vote unavailable');
+                $v['confidence']['votes'][$mid]=$value;break;
+            case 'present_resignation':
+                self::check($value===null&&$has('government.present_resignation')&&$pending===null&&!$confidencePending,'Government resignation unavailable');
+                $reason='resignation';foreach(array_keys($s['active']) as $o)if($o==='prime-minister'||str_starts_with($o,'minister-'))$close[]=$o;
+                break;
+            case 'choose_congress':
+                self::check($value===null&&$has('president.request_revision')&&$s['assembly']==='active'&&self::congressAllowed($v,$day),'Congress unavailable for this initiative or text');
+                $r=self::revision($v,$day);$id=$v['revision']['id'];
+                self::revisionEvidence($s,$r,$id,$day,'route',['route'=>'congress','presidential_decision'=>true]);
+                $v['revision']['stage']='congress';$v['revision']['next_on']=self::shift($day,30);$v['revision']['congress_votes']=[];
+                $v['revision_json']=self::encode($r->snapshot());break;
+            case 'vote_congress':
+                $r=$v['revision'];
+                self::check(($deputy||$senator)&&$s['assembly']==='active'&&($r['stage']??null)==='congress'&&$day<$r['next_on']&&in_array($value,['yes','no','abstain'],true)&&!isset($r['congress_votes'][$mid]),'Congress vote unavailable');
+                $v['revision']['congress_votes'][$mid]=$value;break;
             case 'file_budget':FrenchCareerFinance::file($s,$e);break;
             case 'vote_budget':FrenchCareerFinance::vote($s,$e);break;
             case 'request_dissolution':
@@ -205,6 +258,6 @@ final class FrenchCareerProcedures
         return ['version'=>self::VERSION,'classification'=>'fictional_day_level_procedures','dissolution'=>$v['dissolution'],'next_assembly'=>$v['next_assembly'],
             'early_election'=>$v['early_election'],'last_early_election'=>$v['last_early_election'],'pending_motion'=>self::pending($v),
             'recent_motions'=>array_slice(array_values($v['motions']),-10),'engaged_sessions'=>$v['engaged_sessions'],'session'=>ParliamentaryLifecycle::ordinarySession($day),
-            'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
+            'confidence'=>$v['confidence']??null,'congress_available'=>self::congressAllowed($v,$day),'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
     }
 }

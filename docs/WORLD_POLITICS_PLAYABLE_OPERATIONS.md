@@ -29,3 +29,4 @@ France V1 deployment defaults to the public French career pool. Do not set `WP_R
 
 
 New French public worlds pin the constitutional procedure and limited annual/corrective finance models; do not retrofit existing saves. The French career scheduler settles signed due stages. Backup signed career events and all institutional/domestic journals atomically. CI includes a real browser acceptance in the default France-only profile and retains internal international tests. No production claim from a source commit.
+The new responsibility and Congress commands use the existing signed career journal and transactional settlement; no schema migration. Confidence dates and NPC ballots are fictional day-level conventions, and a vacant cabinet is not a full caretaker simulation. Existing saved events are not rewritten. Verify full exact-head CI, including the previously failing isolated HTTP test, before distribution.

@@ -145,6 +145,11 @@ function renderFrenchProcedures(c,i,own,path,euros){
    button(panel,'Abandonner la demande',()=>act(pres,'cancel_dissolution'));
   }
  }
+ const confidence=v.confidence;
+ if(confidence)line(panel,'Confiance (49.1)',confidence.status+' · '+confidence.resolve_on);
+ if(own('government.request_confidence')&&v.session&&c.institution.assembly==='active'&&!v.pending_motion&&confidence?.status!=='pending')button(panel,'Poser la question de confiance',()=>act(own('government.request_confidence'),'request_confidence'));
+ if(dep&&confidence?.status==='pending'&&!Object.hasOwn(confidence.votes,dep.id)){const cv=select(panel,'Vote de confiance',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter la confiance',()=>act(dep,'vote_confidence',cv.value));}
+ if(own('government.present_resignation')&&!v.pending_motion&&confidence?.status!=='pending')button(panel,'Présenter la démission du gouvernement',async()=>{if(confirm('Mettre fin aux mandats du gouvernement ?'))await act(own('government.present_resignation'),'present_resignation');});
  const motion=v.pending_motion;
  if(motion)line(panel,'Responsabilité du gouvernement',motion.status+' · échéance '+motion.resolve_on);
  if(dep&&v.session&&c.institution.assembly==='active'&&(!motion||motion.status==='await_motion'))button(panel,'Déposer une motion de censure',()=>act(dep,'file_censure'));
@@ -165,6 +170,9 @@ function renderFrenchProcedures(c,i,own,path,euros){
  }
  if(revPres&&r?.stage==='await_president')button(panel,'Déposer le projet proposé par le Premier ministre',()=>act(revPres,'approve_revision'));
  if(revPres&&r?.stage==='await_referendum')button(panel,'Soumettre le texte au référendum',()=>act(revPres,'choose_referendum'));
+ if(revPres&&v.congress_available)button(panel,'Soumettre le projet au Congrès',()=>act(revPres,'choose_congress'));
+ const cm=dep||sen;
+ if(cm&&r?.stage==='congress'&&!Object.hasOwn(r.congress_votes,cm.id)){const cv=select(panel,'Vote du Congrès',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter au Congrès',()=>act(cm,'vote_congress',cv.value));}
  const member=r?.stage==='assembly'?dep:r?.stage==='senate'?sen:null;
  if(member&&!Object.hasOwn(r.votes,member.id)){
   const choice=select(panel,'Vote constitutionnel',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter le texte identique',()=>act(member,'vote_revision',choice.value));

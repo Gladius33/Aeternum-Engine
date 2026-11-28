@@ -508,7 +508,7 @@ final class CareerInstitutionLedger
         }elseif($op==='fr_procedure'){
             require_once __DIR__.'/FrenchCareerProcedures.php';$out=FrenchCareerProcedures::apply($s,$e);
             foreach($out['close'] as $office)self::close($s,$office,$day,$out['reason']);
-            if($out['reason']==='censure')$s['government']='vacant';
+            if(in_array($out['reason'],['censure','resignation'],true))$s['government']='vacant';
         }elseif($op==='campaign_activity'){
             require_once __DIR__.'/CareerCampaignActivity.php';
             CareerCampaignActivity::apply($s,$e);

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Aeternum\WorldPolitics;
+require_once __DIR__.'/CampaignCandidate.php';
 
 /** Product scope, not proof of release qualification. Default public mode
  * is the French career pool only. The existing alpha is explicit opt-in. */
