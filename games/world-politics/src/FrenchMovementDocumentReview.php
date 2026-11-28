@@ -11,9 +11,24 @@ final class FrenchMovementDocumentReview
     public const VERSION='fr-movement-document-coverage-v1';
     public static function report():array{
         $p=json_decode(file_get_contents(__DIR__.'/../data/fr-movement-document-coverage-v1.json'),true,32,JSON_THROW_ON_ERROR);
+        $claims=json_decode(file_get_contents(__DIR__.'/../data/fr-movement-accession-claims-v1.json'),true,16,JSON_THROW_ON_ERROR);
+        if(($claims['schema']??'')!=='fr-movement-accession-claims-v1'
+            ||($claims['programme_url']??'')!=='https://www.les-nationalistes.com/notre-combat/programme/'
+            ||($claims['manifesto_url']??'')!=='https://www.les-nationalistes.com/notre-combat/manifeste-nationaliste/')
+            throw new \DomainException('Invalid accession claims');
+        $p['accession_context']=array_replace($p['accession_context'],$claims);
+        unset($p['accession_context']['schema']);
         if($p['schema']!==self::VERSION||$p['person_reference']!=='campaign2027-yvan-benedetti'||$p['programme_complete']!==false||count($p['documents'])!==2
             ||$p['accession_context']['crisis_grants_office']!==false||$p['accession_context']['tactical_path_modelled']!==false)
             throw new \DomainException('Invalid documentary coverage');
+        $a=$p['accession_context'];
+        $claimIds=array_column($a['published_claims']??[],'id');
+        if($a['source_document']!=='programme'||$a['source_section']!=='preamble'||$a['manifesto_document']!=='manifesto'
+            ||$a['manifesto_legitimacy_points']!==[10,11,12]||$a['certified_election_required_for_public_career']!==true
+            ||$a['unconstitutional_rupture_scored']!==false||$a['public_career_binding']===''
+            ||$claimIds!==['regime-unable-to-hold','hierarchical-state','not-submitted-to-assemblies','concord-not-election'])
+            throw new \DomainException('Invalid accession doctrine');
+        foreach($a['published_claims'] as $c)if(($c['source']??'')===''||($c['claim']??'')==='')throw new \DomainException('Invalid accession claim');
         $expected=['programme'=>'https://www.les-nationalistes.com/notre-combat/programme/','manifesto'=>'https://www.les-nationalistes.com/notre-combat/manifeste-nationaliste/'];
         $counts=['partial_proxy'=>0,'rights_review_only'=>0,'generic_engine_only'=>0,'unmapped'=>0];
         $seen=[];foreach($p['documents'] as $d){

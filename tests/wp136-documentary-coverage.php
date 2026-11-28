@@ -8,6 +8,10 @@ use Aeternum\WorldPolitics\{FrenchMovementDocumentReview as R,CampaignCandidate 
 function ck136(bool $v,string $msg):void{if(!$v)throw new RuntimeException($msg);}
 function no136(callable $f):void{try{$f();}catch(DomainException|InvalidArgumentException $e){return;}throw new RuntimeException('Unexpected authorization');}
 $r=R::report();ck136($r['points_indexed']===50&&$r['fully_implemented_points']===0&&!$r['candidate_admission_granted'],'Coverage cannot authorize admission');
+$a=$r['accession_context'];
+ck136($a['crisis_grants_office']===false&&$a['tactical_path_modelled']===false&&$a['certified_election_required_for_public_career']===true
+    &&$a['unconstitutional_rupture_scored']===false&&$a['manifesto_legitimacy_points']===[10,11,12]&&count($a['published_claims'])===4
+    &&$a['published_claims'][3]['id']==='concord-not-election','Published accession claims grant no office and no score');
 ck136(C::options()['movement_document_review']===$r&&!V::candidateAllowed('campaign2027-yvan-benedetti-v3-public'),'Read-only public evidence and unchanged gate');
 $world='world-documentary-audit';$day='2027-05-14';
 $s=L::initial($world,'FR','career',$day);

@@ -1,0 +1,31 @@
+{
+  "schema": "fr-movement-accession-claims-v1",
+  "manifesto_document": "manifesto",
+  "manifesto_url": "https://www.les-nationalistes.com/notre-combat/manifeste-nationaliste/",
+  "programme_url": "https://www.les-nationalistes.com/notre-combat/programme/",
+  "manifesto_legitimacy_points": [10, 11, 12],
+  "unconstitutional_rupture_scored": false,
+  "public_career_binding": "La carrière publique n’ouvre un mandat que par une élection certifiée. Le préambule et les points M10 à M12 sont des affirmations documentaires : ils ne créent ni vacance jouable, ni office, ni score, ni procédure.",
+  "published_claims": [
+    {
+      "id": "regime-unable-to-hold",
+      "source": "programme:preamble",
+      "claim": "Le programme présente l’arrivée aux affaires comme le moment où le régime existant ne pourrait plus se maintenir, dans un contexte supposé de faillite et de chaos. C’est une hypothèse revendiquée par les auteurs, pas une prédiction du moteur ni une procédure."
+    },
+    {
+      "id": "hierarchical-state",
+      "source": "manifesto:10",
+      "claim": "Le manifeste affirme qu’un État hiérarchique, restauré dans les fonctions régaliennes, serait de salut public. Cette phrase est une position publiée, pas le droit constitutionnel français en vigueur."
+    },
+    {
+      "id": "not-submitted-to-assemblies",
+      "source": "manifesto:11",
+      "claim": "Le manifeste soutient que la direction du gouvernement ne devrait pas dépendre des assemblées représentatives et que la compétition partisane devrait cesser. Aucun effet juridique n’en est déduit dans la carrière publique."
+    },
+    {
+      "id": "concord-not-election",
+      "source": "manifesto:12",
+      "claim": "Le manifeste affirme que le gouvernement se réaliserait par la concorde et sa durée, non par l’élection, et que le vote ne serait légitime à ses yeux que dans des communautés restreintes et compétentes."
+    }
+  ]
+}
