@@ -36,7 +36,7 @@ async function lobby(){internationalMode=false;internationalNo=null;$('internati
  clear($('worlds'));clear($('world-choice'));option($('world-choice'),'','Choix automatique');
  for(const u of d.universes){const p=el('div');p.className='entry';p.append(el('span','Univers '+u.universe_no+' · '+u.committed_day+' · '+u.member_count+'/'+u.capacity));if(u.is_member)button(p,'Ouvrir',async()=>{world=u.world_id;universe=u.universe_no;await dashboard();});else if(u.joinable)option($('world-choice'),u.world_id,'Univers '+u.universe_no);$('worlds').append(p);}
  if(!d.universes.length)$('worlds').append(el('p','Aucun univers sur cette page.'));
- clear($('identity'));option($('identity'),'','Personnage fictif');for(const p of o.provisional_programme_choices||[])if(p.playable)option($('identity'),p.reference_id||p.id,p.name+' — programme provisoire');
+ clear($('identity'));option($('identity'),'','Personnage fictif');for(const p of o.provisional_programme_choices||[])if(p.playable)option($('identity'),p.reference_id||p.id,p.name+' — édition provisoire, programme incomplet');for(const p of o.candidate_directory_2027||[]){if(p.playable)option($('identity'),p.reference_id,p.name);else{const x=el('option',p.name+' — Programme encore non disponible');x.disabled=true;$('identity').append(x);}}
  $('fiction').hidden=false;clear($('objectives'));for(const p of c.fictional_objectives)option($('objectives'),p.id,p.id);
  clear($('countries'));for(const p of c.countries)line($('countries'),p.code,p.public_economic_career?'Carrière économique alpha':p.isolated_institutions?'Institutions isolées':'Référence documentaire');
  say('Univers publics — page '+page+'.');
@@ -180,6 +180,12 @@ async function internationalDashboard(){
  if(!d.incoming.length)line($('international-incoming'),'Propositions reçues','Aucune en attente');
  for(const p of d.recent_offers)line($('international-history'),(actorLabels.get(p.from)||p.from)+' → '+(actorLabels.get(p.to)||p.to),(actions[p.action]||p.action)+' · '+p.status);
  const own=d.countries.find(c=>c.is_you);
+ const calendar=d.national_electoral_calendar;
+ if(calendar){
+  line($('international-observations'),'Échéances électorales','Calendrier documentaire et projections ordinaires ; aucun résultat déduit de la seule date.');
+  const kinds={lower_or_single_chamber_renewal:'Renouvellement de la chambre',presidential_election:'Élection présidentielle',confederation_presidency_selection:'Présidence de la Confédération',federal_council_renewal:'Conseil fédéral'};
+  for(const event of calendar.events)line($('international-observations'),kinds[event.kind]||event.kind,(event.day||event.month)+' · '+event.designation);
+ }
  if(own){
   for(const [k,label] of [['gdp','PIB de référence'],['population','Population de référence'],['budget','Budget de référence'],['gdp_per_capita','PIB par habitant historique']])line($('international-observations'),label,observedLabel(own.observations[k]));
   line($('international-observations'),'Institutions nationales',own.national_institution_clock?'Horloge institutionnelle active':'Module national non disponible');
@@ -234,7 +240,20 @@ async function internationalDashboard(){
     line($('international-observations'),'Principal en retard (déjà inclus dans la dette)',currentPct(ratios.principal_arrears_included_in_debt_bps));
     line($('international-observations'),'Dénominateur courant','PIB réel × indice des prix à la consommation ; proxy nominal expérimental, hors classement.');
    }
-   const scenario=ledger.budget_scenario;
+   const scenario=ledger.budget_scenario, programme=ledger.budget_programme;
+   if(programme){
+    const names={manual:'Aucune orientation automatique',consolidation:'Consolidation budgétaire',public_services:'Services publics',lower_receipts:'Réduction des recettes et des dépenses',investment:'Investissement'};
+    line($('international-observations'),'Programme économique automatique',names[programme.programme]||programme.programme);
+    line($('international-observations'),'Continuité','Orientation fictive à partir du jour suivant ; une décision explicite prévaut. Conservée après un départ volontaire.');
+    if(programme.enabled&&!d.game_over){
+     const panel=el('section');const choice=select(panel,'Orientation économique',Object.keys(programme.choices).map(k=>[k,names[k]||k]));choice.value=programme.programme;
+     button(panel,'Enregistrer le programme économique',async()=>{
+      await request('/universes/'+internationalNo+'/budget-programme','POST',{opening_sha:ledger.state_sha256,programme:choice.value});
+      await internationalDashboard();say('Orientation économique enregistrée ; aucune loi adoptée.');
+     });
+     $('international-observations').append(panel);
+    }
+   }
    if(scenario?.active||scenario?.pending){
     const p=scenario.active||scenario.pending;
     line($('international-observations'),'Scénario budgétaire expérimental',p.effective_day+' → '+p.expires_day_exclusive+' (fin exclue) ; recettes '+p.receipts_change_bps/100+' %, dépenses '+p.primary_spending_change_bps/100+' % ; aucune loi adoptée');
@@ -247,7 +266,7 @@ async function internationalDashboard(){
     const receipts=select(panel,'Recettes publiques',choices);receipts.value='0';
     const spending=select(panel,'Dépenses primaires',choices);spending.value='0';
     const result=el('div');result.setAttribute('aria-live','polite');
-    button(panel,'Comparer au budget inchangé',async()=>{
+    if(!scenario?.pending&&(!programme||programme.programme==='manual'))button(panel,'Comparer au budget inchangé',async()=>{
      const p=await request('/universes/'+internationalNo+'/budget-preview','POST',{receipts_change_bps:Number(receipts.value),primary_spending_change_bps:Number(spending.value)});
      clear(result);line(result,'Période',p.opening_day+' → '+p.end_day);
      for(const [k,label] of [['gross_debt','Dette brute'],['cash','Trésorerie'],['primary_arrears','Arriérés primaires']])line(result,label,pct(p.baseline.end[k])+' → '+pct(p.alternative.end[k]));

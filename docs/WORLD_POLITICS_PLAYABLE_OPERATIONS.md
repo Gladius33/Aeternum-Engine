@@ -17,3 +17,6 @@ Migration 048 is required before updating existing managed deployments. Back up 
 
 
 The combined managed executive ranking is a provisional cross-country raw-points view; it is not calibrated and does not include the distinct career competition. Run the real browser test from the exact archive against an isolated empty MariaDB database and loopback only, with `WP_TEST_ISOLATED=YES`, valid alpha invitation and career evidence key: `python -m playwright install chromium`, start the PHP front controller on port 18733, then `python tests/wp133-browser.py`. The single World Politics workflow includes this acceptance and requires it before publishing the source handoff. The managed-universe audit now checks foreign scores and fiscal checkpoint digests; it does not certify economic accuracy.
+
+
+Apply migration 049 before running the updated game. The `WP_EXPERIMENTAL_BUDGET_COMMANDS` flag controls new standing preference selections as well as explicit scenarios; existing preferences continue until replaced or certified succession. Include the new table in logical backup/restore. CI intentionally skipped for this source revision; do not qualify it for public deployment before testing.

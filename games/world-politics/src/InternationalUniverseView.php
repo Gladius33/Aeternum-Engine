@@ -15,6 +15,9 @@ final class InternationalUniverseView{
             if($state['world_id']!==$world||$state['country_code']!==$cc||$state['day']!==$day)throw new \DomainException('International institution day mismatch');
         $actual=array_column($slots,'country_code');$expected=UniverseLobby::roster($edition);sort($actual);sort($expected);
         if($actual!==$expected)throw new \DomainException('International roster mismatch');
+        require_once __DIR__.'/NationalRenewalCalendar.php';
+        $from=substr($day,0,7);$through=(new \DateTimeImmutable($from.'-01'))->modify('+24 months')->format('Y-m');
+        $calendar=NationalRenewalCalendar::schedule($from,$through,$own['country_code']);
         $rows=[];$ownActor='state_'.strtolower($own['country_code']);
         foreach($slots as $slot){
             $cc=$slot['country_code'];$id='state_'.strtolower($cc);$actor=$bundle->actors->get($id);
@@ -52,6 +55,6 @@ final class InternationalUniverseView{
             'country'=>$own['country_code'],'actor_id'=>$ownActor,'generation'=>(int)$own['generation'],'diplomacy_programme'=>$own['diplomacy_programme'],
             'countries'=>$rows,'actors'=>$targets,'diplomacy_etag'=>$dip['etag'],'incoming'=>$incoming,'recent_offers'=>array_slice($offers,0,30),
             'trade_effects'=>array_slice($effects,-50),'trade_effect_count'=>count($effects),'reference_as_of'=>$bundle->references->asOf,'reference_sha'=>$bundle->references->hash(),
-            'classification'=>'shared_executive_diplomacy_alpha','international_career_pool'=>false,'official_ranking_eligible'=>false];
+            'national_electoral_calendar'=>$calendar,'classification'=>'shared_executive_diplomacy_alpha','international_career_pool'=>false,'official_ranking_eligible'=>false];
     }
 }

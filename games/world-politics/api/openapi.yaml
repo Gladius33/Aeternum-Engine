@@ -173,6 +173,29 @@ paths:
         '409': {description: Stale, unavailable, unbalanced or unresolved bill}
         '422': {description: Invalid fields}
         '428': {description: Preconditions required}
+  /universes/{universeNo}/budget-programme:
+    post:
+      summary: Select a fictional standing foreign fiscal scenario, explicit scenarios take precedence
+      parameters:
+        - in: path
+          name: universeNo
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [opening_sha, programme]
+              properties:
+                opening_sha: {type: string, pattern: '^[a-f0-9]{64}$'}
+                programme: {type: string, enum: [manual, consolidation, public_services, lower_receipts, investment]}
+      responses:
+        '200': {description: Fictional standing preference, effective next simulated day}
+        '409': {description: Stale checkpoint or feature unavailable}
+        '422': {description: Invalid parameters}
   /universes/{universeNo}/budget-scenario:
     post:
       summary: Schedule an optional fictional executive budget scenario for 365 days in new v4 worlds; not national law

@@ -41,6 +41,8 @@ final class UniverseContinuity
             if($q->rowCount()!==1)throw new \DomainException('Missing comparative control period');
             $q=$db->prepare('DELETE FROM wp_alpha_members WHERE world_id=? AND account_id=?');$q->execute([$world,$slot['account_id']]);
         }
+        require_once __DIR__.'/ForeignBudgetProgramme.php';
+        ForeignBudgetProgramme::reset($db,$world,$country);
         $closed=$nowVacant?($slot['closed_on']??$day):null;
         $q=$db->prepare("UPDATE wp_universe_slots SET account_id=NULL,closed_on=?,diplomacy_programme='balanced',last_human_diplomacy_day=NULL,last_human_domestic_day=NULL,programme_set_on=NULL WHERE world_id=? AND country_code=?");
         $q->execute([$closed,$world,$country]);

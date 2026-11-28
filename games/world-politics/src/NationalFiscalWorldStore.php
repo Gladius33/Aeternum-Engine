@@ -88,10 +88,13 @@ final class NationalFiscalWorldStore
     public static function advance(\PDO $db,string $world,string $previous,string $target,?array $economic=null):void{
         $r=self::load($db,$world,$previous);if($r===null)return;
         $s=$r['state'];$s['day']=$target;
-        $policies=[];
+        $policies=[];$programmes=[];
         if($r['config']['version']===self::VERSION){
             require_once __DIR__.'/NationalBudgetCommands.php';
             $policies=NationalBudgetCommands::active($db,$world,$target);$s['budget_scenarios']=$policies;
+            require_once __DIR__.'/ForeignBudgetProgramme.php';
+            $programmes=ForeignBudgetProgramme::active($db,$world,$target);
+            if($programmes!==[]||isset($s['foreign_budget_programmes']))$s['foreign_budget_programmes']=$programmes;
         }
         $bridge=null;
         if($r['config']['version']===self::VERSION){
@@ -117,7 +120,7 @@ final class NationalFiscalWorldStore
                 $annual['primary_due']=self::scaled($annual['primary_due'],min($m['price_index'],10000000000));
                 $annual['interest_due']=intdiv($s['countries'][$cc]['stocks']['gross_debt']*200,10000);
             }
-            $policy=$policies[$cc]??null;
+            $policy=$r['config']['version']===self::VERSION?ForeignBudgetProgramme::effective($policies[$cc]??null,$programmes[$cc]??null):null;
             $referenceDue=NationalFiscalCalendar::daily($annual['primary_due'],$target);
             if($policy!==null)$annual=NationalBudgetCommands::apply($annual,$policy);
             $adjust=$cc==='DE'&&$bridge!==null?['other_received'=>$bridge['other_received'],'primary_due'=>$bridge['primary_due']]:[];
@@ -143,6 +146,12 @@ final class NationalFiscalWorldStore
             ForeignUniverseScore::publish($db,$world,$previous,$target,$s['households'],self::hash($s));
         }
     }
+    public static function setProgramme(\PDO $db,string $world,string $day,string $country,int $generation,array $body):?array{
+        require_once __DIR__.'/ForeignBudgetProgramme.php';
+        $r=self::load($db,$world,$day);
+        if($r===null||$r['config']['version']!==self::VERSION||!isset($r['config']['countries'][$country]))return null;
+        return ForeignBudgetProgramme::choose($db,$world,$country,$generation,$day,$r['state_sha'],$body);
+    }
     public static function scheduleBudget(\PDO $db,string $world,string $day,string $country,int $generation,array $body,string $key):?array{
         require_once __DIR__.'/NationalBudgetCommands.php';
         $r=self::load($db,$world,$day);
@@ -156,6 +165,12 @@ final class NationalFiscalWorldStore
         if($r===null||!in_array($r['config']['version'],[self::HOUSEHOLD,self::VERSION],true)||!isset($r['config']['countries'][$country]))return null;
         if(isset($r['state']['budget_scenarios'][$country])||($country==='DE'&&($r['state']['german_federal_bridge']['bill_ids']??[])!==[]))
             throw new \DomainException('Preview of an active scenario not supported');
+        if($r['config']['version']===self::VERSION){
+            require_once __DIR__.'/ForeignBudgetProgramme.php';
+            require_once __DIR__.'/NationalBudgetCommands.php';
+            if(NationalBudgetCommands::pending($db,$world,$country,$day)!==null||ForeignBudgetProgramme::read($db,$world,$country)['programme']!=='manual')
+                throw new \DomainException('Preview requires no standing or pending programme');
+        }
         $c=$r['config']['countries'][$country];
         $trade=NationalHouseholdMacro::trade($economic,$world,$country,$day,$c['gdp_reference']);
         return ['country'=>$country,'state_sha256'=>$r['state_sha'],'config_sha256'=>$r['config_sha']]
@@ -189,14 +204,17 @@ final class NationalFiscalWorldStore
     }
     public static function view(\PDO $db,string $world,string $day,string $country):?array{
         $r=self::load($db,$world,$day);if($r===null||!isset($r['state']['countries'][$country]))return null;
-        $scenario=null;
+        $scenario=null;$programme=null;
         if($r['config']['version']===self::VERSION){
             require_once __DIR__.'/NationalBudgetCommands.php';
+            require_once __DIR__.'/ForeignBudgetProgramme.php';
+            $programme=ForeignBudgetProgramme::read($db,$world,$country)+['enabled'=>getenv('WP_EXPERIMENTAL_BUDGET_COMMANDS')==='YES',
+                'choices'=>ForeignBudgetProgramme::PROFILES,'last_applied'=>$r['state']['foreign_budget_programmes'][$country]??null];
             $scenario=['enabled'=>getenv('WP_EXPERIMENTAL_BUDGET_COMMANDS')==='YES',
                 'active'=>$r['state']['budget_scenarios'][$country]??null,
                 'pending'=>NationalBudgetCommands::pending($db,$world,$country,$day)];
         }
-        return ['version'=>$r['config']['version'],'classification'=>'synthetic_normalized_general_government_fiscal_pilot','budget_scenario'=>$scenario,'federal_bridge'=>$country==='DE'?($r['state']['german_federal_bridge']??null):null,
+        return ['version'=>$r['config']['version'],'classification'=>'synthetic_normalized_general_government_fiscal_pilot','budget_scenario'=>$scenario,'budget_programme'=>$programme,'federal_bridge'=>$country==='DE'?($r['state']['german_federal_bridge']??null):null,
             'opening_forecast'=>$r['config']['countries'][$country]['opening_forecast']??null,'macro'=>$r['state']['macro'][$country]??null,'household'=>$r['state']['households'][$country]??null,
             'country'=>$country,'day'=>$day,'unit'=>$r['config']['unit'],'reference_gdp_units'=>self::BASE,
             'state'=>$r['state']['countries'][$country],'last_flows'=>$r['state']['last_flows'][$country]??null,

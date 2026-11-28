@@ -185,6 +185,13 @@ final class AlphaGateway
                 $r=(new UniverseLobby($this->db()))->germanBudgetDraft($session,(int)$gb[1],$body,$h['idempotency-key'],$h['if-match']);
                 $response=self::ok(202,$r['result']);$response['headers']['ETag']=$r['etag'];return $response;
             }
+            if($method==='POST'&&preg_match('~^/api/v1/universes/([1-9][0-9]{0,8})/budget-programme$~D',$path,$fp)){
+                require_once __DIR__.'/ForeignBudgetProgramme.php';
+                try{ForeignBudgetProgramme::validate($body);}
+                catch(\InvalidArgumentException $e){throw new AlphaHttpError(422,'invalid_budget_programme');}
+                $accounts->limit('budget-programme-account',$session->id,20,60);
+                return self::ok(200,(new UniverseLobby($this->db()))->international($session,(int)$fp[1],budgetProgramme:$body));
+            }
             if($method==='POST'&&preg_match('~^/api/v1/universes/([1-9][0-9]{0,8})/budget-scenario$~D',$path,$bs)){
                 if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                 require_once __DIR__.'/NationalBudgetCommands.php';
