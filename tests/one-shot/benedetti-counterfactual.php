@@ -20,10 +20,10 @@ final class AuditAuthority implements DomesticPolicyAuthority{
 $world='world-programme-audit';$start='2027-05-14';$effective='2027-07-01';$policy=WageFloorRegime::POLICY;
 ck(!FrenchV1Release::candidateAllowed('campaign2027-yvan-benedetti'),'Incomplete real programme must remain unavailable');
 ck(CareerProgrammeAutonomy::permitted('prime-minister',$policy)&&!CareerProgrammeAutonomy::permitted('president',$policy),'Reviewed mandate route');
-$b=M::load();$pop=FrenchDemography::load($start,$b['initial_unemployment_bps']);$services=FrenchPublicServices::load($start,$pop,$b);
+$b=M::load();$pop=FrenchDemography::load($start,$b['initial_unemployment_bps']);$services=FrenchPublicServices::load($start,$pop,$b);$debt=\Aeternum\WorldPolitics\SovereignDebtLedger::load($b,$start,true);
 $catalog=array_intersect_key(SocialProgramme::policies($b,true),array_fill_keys([$policy,'hist2022-emmanuel-macron-1'],true));
 ck(count($catalog)===2,'Pinned policy catalog');
-$make=fn()=>new D($world,$start,'EUR',$b['assumed_opening_cash'],$b['daily_revenue'],$b['daily_primary_expense'],['workers'=>400,'retired'=>300],$catalog,macroBaseline:$b,populationModel:$pop,servicesModel:$services,corporationsEnabled:true,wageFeedbackEnabled:true,socialEconomyFrom:$start);
+$make=fn()=>new D($world,$start,'EUR',$b['assumed_opening_cash'],$b['daily_revenue'],$b['daily_primary_expense'],['workers'=>400,'retired'=>300],$catalog,macroBaseline:$b,debtModel:$debt,populationModel:$pop,servicesModel:$services,corporationsEnabled:true,wageFeedbackEnabled:true,socialEconomyFrom:$start);
 $authority=new AuditAuthority();
 $arms=['control'=>$make(),'adopted'=>$make(),'rejected'=>$make()];
 $legal=[];
