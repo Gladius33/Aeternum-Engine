@@ -58,8 +58,12 @@ final class FrenchProgrammeImpactAudit
         foreach($path as $k){if(!is_array($a)||!array_key_exists($k,$a))return null;$a=$a[$k];}
         return is_int($a)||is_string($a)||is_bool($a)?$a:null;
     }
-    public static function report(array $ledger,array $dom,array $econ,?array $dip=null):array{
-        $w=$ledger['world'];$day=$ledger['day'];
+    public static function report(array $ledger,array $dom,array $econ,?array $dip=null,?string $committedDay=null):array{
+        $w=$ledger['world'];$day=$committedDay??$dom['day'];
+        // The signed institutional journal records the last event date.
+        // Participation ticks are signed on the prior day; legacy worlds may
+        // have no daily institutional events. Neither is a publication mismatch.
+        if($ledger['day']>$day)throw new \DomainException('Institutional evidence is newer than committed day');
         foreach([$dom,$econ,...($dip===null?[]:[$dip])] as $s)
             if(($s['world_id']??null)!==$w||($s['day']??null)!==$day)throw new \DomainException('Programme audit requires one committed world and day');
         $r=$dom['days']===[]?[]:$dom['days'][array_key_last($dom['days'])];
@@ -78,7 +82,7 @@ final class FrenchProgrammeImpactAudit
             foreach($dip['proposals'] as $p){
                 if(($p['from']??null)!=='state_fr')continue;
                 if(($p['responded_on']??null)!==null&&$p['responded_on']<=$day)$foreign++;
-                elseif(($p['status']??null)==='pending')$pending++;
+                elseif(in_array($p['status']??null,['pending','pending_response'],true))$pending++;
             }
         }
         $values=[
@@ -132,7 +136,7 @@ final class FrenchProgrammeImpactAudit
                 ]))];
         }
         return ['version'=>self::VERSION,'world_id'=>$w,'day'=>$day,'source_sha'=>$source['reference_sha'],
-            'classification'=>'fictional_world_observation_not_causal_forecast',
+            'classification'=>'fictional_world_observation_not_causal_forecast','institutional_event_day'=>$ledger['day'],
             'points'=>$rows,'indicators'=>$values,'points_reported'=>count($rows),'fully_implemented_points'=>0,
             'observed_points'=>count(array_filter($rows,fn($p)=>$p['indicators']!==[])),
             'missing_channels'=>['programme_specific_foreign_reactions','independent_point_counterfactuals','policing_and_security_outcomes','operational_military_readiness','rights_violation_outcomes'],

@@ -969,7 +969,7 @@ final class PdoCareerInstitutionStore
             $bundle=(new PdoGlobalReferenceBundles($this->db))->load($report['reference_bundle_sha']);
             $principal=new CareerEconomicClockPrincipal($this->db,$world);
             $dip=(new PdoDiplomaticStore($this->db,$bundle->actors,$principal))->read($world);
-            $report['programme_impact_audit']=FrenchProgrammeImpactAudit::report($s,$report['domestic']['state'],$report['economy']['state'],$dip['state']);
+            $report['programme_impact_audit']=FrenchProgrammeImpactAudit::report($s,$report['domestic']['state'],$report['economy']['state'],$dip['state'],$clock['committed_day']);
             return $report;
         });
     }

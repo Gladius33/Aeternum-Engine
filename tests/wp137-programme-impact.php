@@ -15,7 +15,7 @@ ck137($r['indicators']['public_revenue']===null&&$r['indicators']['foreign_repli
 foreach($r['points'] as $p)ck137(!$p['effect_attributed_to_point']&&!$p['programme_fully_implemented']&&$p['independent_counterfactual_required'],'No attribution from shared observations');
 $dip=['world_id'=>$world,'day'=>$day,'proposals'=>[
     ['from'=>'state_fr','status'=>'accepted','responded_on'=>$day],
-    ['from'=>'state_fr','status'=>'pending','responded_on'=>null],
+    ['from'=>'state_fr','status'=>'pending_response','responded_on'=>null],
     ['from'=>'state_de','status'=>'accepted','responded_on'=>$day]]];
 $d['days'][]=['day'=>$day,'currency'=>'EUR','revenue'=>100,'expense'=>120,'active_policies'=>[],'pressure'=>['workers'=>450,'retired'=>400],'macro'=>['real_gdp'=>1000,'unemployment_bps'=>850],
     'social_economy'=>['monthly_net_floor_minor'=>142600,'wage_floor_regime'=>['mode'=>'national_indexed']]];
@@ -34,4 +34,11 @@ ck137($p['programme:22']['implementation_state']==='no_executable_mapping'&&in_a
 ck137($r===A::report($l,$d,$e,$dip)&&!$r['changes_world_state'],'Pure deterministic observation');
 no137(fn()=>A::report($l,$d,array_replace($e,['day'=>'2027-07-02']),$dip));
 no137(fn()=>A::report($l,$d,$e,array_replace($dip,['world_id'=>'world-other'])));
-echo "PASS 50 points, legal gate, committed observations, foreign responses, explicit causal gaps\n";
+$old=array_replace($l,['day'=>'2027-05-14']);
+$legacy=A::report($old,$d,$e,$dip,$day);
+ck137($legacy['day']===$day&&$legacy['institutional_event_day']==='2027-05-14'&&$legacy['points_reported']===50,'Legacy journal date is not world clock');
+$prior=array_replace($l,['day'=>'2027-06-30']);
+ck137(A::report($prior,$d,$e,$dip,$day)['institutional_event_day']==='2027-06-30','Participation journal prior day supported');
+no137(fn()=>A::report(array_replace($l,['day'=>'2027-07-02']),$d,$e,$dip,$day));
+no137(fn()=>A::report($old,$d,$e,$dip,'2027-07-02'));
+echo "PASS 50 points, legal gate, committed observations, foreign responses, explicit causal gaps and legacy clock\n";

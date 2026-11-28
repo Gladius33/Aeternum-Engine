@@ -172,6 +172,7 @@ ck($newResult['status']===202,'reviewed 2027 economic measure allowed for PM');
 $after=req('GET',$ep.'/economy',null,$etoken);
 ck($after['status']===200&&$after['body']['day']==='2027-05-15'&&$after['body']['domestic']['state']['day']==='2027-05-15'&&count($after['body']['domestic']['state']['days'])===1,'coordinated economic day');
 ck($after['body']['domestic']['state']['days'][0]['active_policies']===[],'unlegislated policy remains inert');
+ck($after['body']['programme_impact_audit']['day']==='2027-05-15'&&$after['body']['programme_impact_audit']['institutional_event_day']<='2027-05-15','legacy career audit uses committed day');
 $preview=$after['body']['score_preview'];
 ck(!$preview['rankable']&&!$preview['official_eligible']&&count($preview['series'])===1,'own experimental series only');
 $ps=$preview['series'][0];

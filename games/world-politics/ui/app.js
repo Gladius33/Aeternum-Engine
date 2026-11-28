@@ -9,7 +9,7 @@ function say(s){$('status').textContent=s;}
 function clear(n){n.replaceChildren();}
 function line(n,k,v){const p=el('p');p.append(el('strong',k+' : '),el('span',v??'Non disponible'));n.append(p);}
 function option(n,v,t){const o=el('option',t);o.value=v;n.append(o);}
-function button(n,label,fn){const b=el('button',label);b.type='button';b.addEventListener('click',()=>run(fn));n.append(b);return b;}
+function button(n,label,fn){const b=el('button',label);b.type='button';b.disabled=busy;b.addEventListener('click',()=>run(fn));n.append(b);return b;}
 function select(n,label,choices){const l=el('label',label);const s=el('select');for(const [v,t] of choices)option(s,v,t);l.append(s);n.append(l);return s;}
 function key(){const b=new Uint8Array(16);crypto.getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
 async function request(path,method='GET',body,etag){
@@ -116,7 +116,7 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  const audit=e.programme_impact_audit;
  if(audit){
   const section=el('details');section.append(el('summary','Audit de couverture et conséquences — '+audit.points_reported+' points'));
-  line(section,'Jour observé',audit.day);
+  line(section,'Jour observé',audit.day);line(section,'Dernier événement institutionnel enregistré',audit.institutional_event_day);
   line(section,'Limite','Indicateurs communs, aucune causalité spécifique déduite et aucune admission de candidat.');
   const states={no_executable_mapping:'Pas de mesure exécutable validée',partial_proxy_active:'Mesure partielle active',not_proposed:'Non proposée',pending_legal_authorization:'Autorisation en attente',authorized_not_active:'Autorisée, non active'};
   const keys={constitution:'Révision constitutionnelle',assembly:'Assemblée',government:'Gouvernement',deputy_count:'Députés actifs',currency:'Devise',cash:'Trésorerie (centimes)',public_revenue:'Recettes (centimes)',public_expense:'Dépenses (centimes)',worker_pressure:'Pression actifs',retired_pressure:'Pression retraités',gdp:'PIB réel (centimes)',debt:'Dette (centimes)',interest:'Intérêts (centimes)',price_index:'Indice des prix',unemployment:'Chômage (points de base)',population:'Population',service_funding:'Financement des services (pb)',health_unserved:'Demande hospitalière non satisfaite',school_unserved:'Élèves non servis',pensions:'Retraités (proxy)',wage_regime:'Régime salarial',wage_floor:'Minimum net (centimes)',firm_capacity:'Capacité des entreprises (pb)',industrial_investment:'Investissement industriel (centimes)',public_equity:'Participations publiques (centimes)',finance_bills:'Projets de finances',defense_budget_bills:'Projets défense',social_budget_bills:'Projets sociaux',foreign_replies:'Réponses étrangères aux propositions françaises',foreign_pending:'Propositions en attente',eu_decisions:'Décisions européennes',trade_effective:'Restrictions commerciales actives'};
