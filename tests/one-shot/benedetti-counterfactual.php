@@ -6,6 +6,7 @@ require_once __DIR__.'/../../games/world-politics/src/InstitutionalSimulation.ph
 require_once __DIR__.'/../../games/world-politics/src/FrenchV1Release.php';
 require_once __DIR__.'/../../games/world-politics/src/CareerProgrammeAutonomy.php';
 require_once __DIR__.'/../../games/world-politics/src/DailyLegalActivation.php';
+require_once __DIR__.'/../../games/world-politics/src/WageFloorRegime.php';
 use Aeternum\WorldPolitics\{DomesticPolicySimulation as D,DomesticPolicyAuthority,FrenchMacroBaseline as M,FrenchDemography,FrenchPublicServices,SocialProgramme,PublicOpinion,InstitutionalSimulation,BicameralLegislation,DailyLegalActivation,FrenchV1Release,CareerProgrammeAutonomy,WageFloorRegime};
 function ck(bool $x,string $m):void{if(!$x)throw new RuntimeException($m);}
 function denied(callable $f):void{try{$f();}catch(DomainException|InvalidArgumentException $e){return;}throw new RuntimeException('Expected rejection');}
