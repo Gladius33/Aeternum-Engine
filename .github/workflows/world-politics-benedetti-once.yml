@@ -1,0 +1,271 @@
+name: World Politics — one-shot programme reaction audit
+on:
+  push:
+    branches: ['audit/wp-benedetti-once']
+    paths: ['.github/workflows/world-politics-benedetti-once.yml']
+permissions:
+  contents: read
+env:
+  WP_RELEASE_PROFILE: international-alpha
+jobs:
+  mapped-policy-counterfactual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Legal adoption versus rejection versus control, daily causal replay
+        run: |
+          mkdir -p audit-results
+          php -d memory_limit=1024M tests/one-shot/benedetti-counterfactual.php | tee audit-results/counterfactual.json
+        shell: bash
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: programme-counterfactual
+          path: audit-results/
+  domain-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [institutions, economy, social, international, defense-continuity, long-horizon]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Existing domain regression (not proof of programme-specific wiring)
+        env:
+          DOMAIN: ${{ matrix.domain }}
+        run: python3 tests/one-shot/run-domain.py "$DOMAIN"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: domain-${{ matrix.domain }}
+          path: audit-results/
+  private-alpha-http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+          MARIADB_DATABASE: wp_test
+          MARIADB_USER: wp_test
+          MARIADB_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      WP_TEST_ISOLATED: 'YES'
+      WP_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=wp_test;charset=utf8mb4
+      WP_DB_USER: wp_test
+      WP_DB_PASSWORD: ci-only
+      WP_ALPHA_INSTALL: 'YES'
+      WP_ALPHA_ENABLED: 'YES'
+      WP_ALPHA_LOOPBACK: 'YES'
+      WP_ALPHA_INVITE: ci-only-private-alpha-enrollment-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0 (node24)
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - name: Extract the exact-commit source handoff
+        run: |
+          source="$RUNNER_TEMP/wp-alpha"
+          mkdir "$source"
+          bash games/world-politics/bin/package-alpha.sh "$GITHUB_SHA" "$source/source.tar.gz"
+          python3 games/world-politics/bin/verify-alpha.py "$GITHUB_SHA" "$source/source.tar.gz"
+          tar -xzf "$source/source.tar.gz" -C "$source"
+      - name: Install isolated game schema and test real HTTP from the handoff
+        working-directory: ${{ runner.temp }}/wp-alpha/world-politics
+        run: |
+          php -l games/world-politics/public/index.php
+          php -l games/world-politics/bin/prune-alpha.php
+          php games/world-politics/bin/install-alpha.php
+          export WP_CAREER_EVIDENCE_KEY=ci-only-career-evidence-key-not-for-deployment
+          php -S 127.0.0.1:18730 -t games/world-politics/public games/world-politics/public/index.php > /tmp/wp30-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/wp30-http.log' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18730/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18730/api/v1/health >/dev/null
+          php tests/wp30-http.php
+          php tests/wp118-119-career-http.php
+          php tests/wp71-finance-2028-db.php
+          php tests/wp99-corrective-finance-db.php
+      - name: WP96 isolated logical backup restoration and read-only audit
+        working-directory: ${{ runner.temp }}/wp-alpha/world-politics
+        env:
+          WP_CI_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          set -euo pipefail
+          test "$WP_TEST_ISOLATED" = YES
+          test -n "$WP_CI_MARIADB_CONTAINER"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          root_sql() {
+            docker exec -i -e MYSQL_PWD=ci-only "$WP_CI_MARIADB_CONTAINER" mariadb -uroot --batch --skip-column-names "$@"
+          }
+          world=$(root_sql wp_test -e "SELECT world_id FROM wp_alpha_worlds WHERE label='Investiture 2027' LIMIT 1")
+          [[ "$world" =~ ^[a-z][a-z0-9_-]{0,63}$ ]]
+          root_sql -e "CREATE DATABASE wp_restore; CREATE USER 'wp_audit_ci'@'%' IDENTIFIED BY 'ci-audit-only'; GRANT SELECT ON wp_test.* TO 'wp_audit_ci'@'%'; GRANT SELECT ON wp_restore.* TO 'wp_audit_ci'@'%';"
+          export WP_RELEASE_AUDIT=YES WP_DB_USER=wp_audit_ci WP_DB_PASSWORD=ci-audit-only
+          php games/world-politics/bin/audit-campaign.php "$world" > "$tmp/before.json"
+          career_world=$(root_sql wp_test -e "SELECT world_id FROM wp_career_score_latest ORDER BY world_id LIMIT 1")
+          [[ "$career_world" =~ ^[a-z][a-z0-9_-]{0,63}$ ]]
+          export WP_CAREER_EVIDENCE_KEY=ci-only-career-evidence-key-not-for-deployment
+          php games/world-politics/bin/audit-career-score.php "$career_world" > "$tmp/career-before.json"
+          docker exec -e MYSQL_PWD=ci-only "$WP_CI_MARIADB_CONTAINER" mariadb-dump -uroot --single-transaction --skip-lock-tables wp_test > "$tmp/dump.sql"
+          test -s "$tmp/dump.sql"
+          root_sql wp_restore < "$tmp/dump.sql"
+          export WP_DB_DSN=mysql:host=127.0.0.1\;port=3306\;dbname=wp_restore\;charset=utf8mb4
+          php games/world-politics/bin/audit-campaign.php "$world" > "$tmp/after.json"
+          cmp "$tmp/before.json" "$tmp/after.json"
+          php games/world-politics/bin/audit-career-score.php "$career_world" > "$tmp/career-after.json"
+          cmp "$tmp/career-before.json" "$tmp/career-after.json"
+          if docker exec -e MYSQL_PWD=ci-audit-only "$WP_CI_MARIADB_CONTAINER" mariadb -uwp_audit_ci wp_restore -e "UPDATE wp_accounts SET enabled=0 WHERE 1=0"; then
+            echo "Audit account unexpectedly has write access" >&2
+            exit 1
+          fi
+          echo "Restored campaign and career score audits identical; audit account cannot write"
+      - name: WP100 two-node shared MariaDB concurrency regression
+        working-directory: ${{ runner.temp }}/wp-alpha/world-politics
+        env:
+          WP_CI_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          set -euo pipefail
+          test "$WP_TEST_ISOLATED" = YES
+          docker exec -e MYSQL_PWD=ci-only "$WP_CI_MARIADB_CONTAINER" mariadb -uroot -e "CREATE DATABASE wp_test_multinode; GRANT ALL ON wp_test_multinode.* TO 'wp_test'@'%';"
+          export WP_DB_DSN='mysql:host=127.0.0.1;port=3306;dbname=wp_test_multinode;charset=utf8mb4'
+          php games/world-politics/bin/install-alpha.php
+          php -S 127.0.0.1:18731 -t games/world-politics/public games/world-politics/public/index.php > /tmp/wp100-a.log 2>&1 &
+          first=$!
+          php -S 127.0.0.1:18732 -t games/world-politics/public games/world-politics/public/index.php > /tmp/wp100-b.log 2>&1 &
+          second=$!
+          trap 'kill "$first" "$second" 2>/dev/null || true; cat /tmp/wp100-a.log /tmp/wp100-b.log' EXIT
+          for port in 18731 18732; do
+            for i in $(seq 1 30); do
+              if curl --fail --silent "http://127.0.0.1:$port/api/v1/health" >/dev/null; then break; fi
+              sleep 1
+            done
+            curl --fail --silent "http://127.0.0.1:$port/api/v1/health" >/dev/null
+          done
+          python3 tests/wp100-multinode.py
+          php tests/wp102-universes.php
+
+
+  wp133-browser-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+          MARIADB_DATABASE: wp_browser_test
+          MARIADB_USER: wp_test
+          MARIADB_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      WP_TEST_ISOLATED: 'YES'
+      WP_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=wp_browser_test;charset=utf8mb4
+      WP_DB_USER: wp_test
+      WP_DB_PASSWORD: ci-only
+      WP_ALPHA_INSTALL: 'YES'
+      WP_ALPHA_ENABLED: 'YES'
+      WP_ALPHA_LOOPBACK: 'YES'
+      WP_ALPHA_INVITE: ci-only-private-alpha-enrollment-secret
+      WP_CAREER_EVIDENCE_KEY: ci-only-career-evidence-key-not-for-deployment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - name: Install pinned browser test driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wp-browser-venv"
+          "$RUNNER_TEMP/wp-browser-venv/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Real browser against exact reduced source archive
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          bash games/world-politics/bin/package-alpha.sh "$GITHUB_SHA" "$tmp/source.tar.gz"
+          python3 games/world-politics/bin/verify-alpha.py "$GITHUB_SHA" "$tmp/source.tar.gz"
+          tar -xzf "$tmp/source.tar.gz" -C "$tmp"
+          cd "$tmp/world-politics"
+          php games/world-politics/bin/install-alpha.php
+          php -S 127.0.0.1:18733 -t games/world-politics/public games/world-politics/public/index.php > "$tmp/browser-http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$tmp/browser-http.log"; rm -rf "$tmp"' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" tests/wp133-browser.py
+          kill "$pid"
+          wait "$pid" || true
+          WP_RELEASE_PROFILE=fr-v1 php -S 127.0.0.1:18733 -t games/world-politics/public games/world-politics/public/index.php >> "$tmp/browser-http.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" tests/wp134-fr-browser.py
+
+
+  completeness-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: always()
+    needs: [mapped-policy-counterfactual, domain-regression, private-alpha-http, wp133-browser-acceptance]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fail closed on incomplete source or missing connected channels
+        env:
+          COUNTERFACTUAL_RESULT: ${{ needs.mapped-policy-counterfactual.result }}
+          DOMAIN_RESULT: ${{ needs.domain-regression.result }}
+          HTTP_RESULT: ${{ needs.private-alpha-http.result }}
+          BROWSER_RESULT: ${{ needs.wp133-browser-acceptance.result }}
+        run: python3 tests/one-shot/coverage-gate.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: programme-coverage-and-blockers
+          path: audit-results/

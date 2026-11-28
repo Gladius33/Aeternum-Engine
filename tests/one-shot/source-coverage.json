@@ -1,0 +1,370 @@
+{
+  "classification": "neutral source coverage audit; no candidate certification",
+  "reviewed_on": "2026-11-28",
+  "documents": [
+    {
+      "id": "programme",
+      "url": "https://www.les-nationalistes.com/notre-combat/programme/",
+      "points": [
+        {
+          "point": 1,
+          "topic": "civil-liberties / associations",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 2,
+          "topic": "association funding",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 3,
+          "topic": "discriminatory nationality / worship",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 4,
+          "topic": "family benefits / reproductive rights",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 5,
+          "topic": "ethnic expulsion",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 6,
+          "topic": "defense alliances",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        },
+        {
+          "point": 7,
+          "topic": "EU treaties",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        },
+        {
+          "point": 8,
+          "topic": "military / civil service",
+          "coverage": "generic_only",
+          "generic_suite": "defense-continuity",
+          "rights_review_required": true
+        },
+        {
+          "point": 9,
+          "topic": "currency / debt",
+          "coverage": "generic_only",
+          "generic_suite": "long-horizon",
+          "rights_review_required": false
+        },
+        {
+          "point": 10,
+          "topic": "education",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 11,
+          "topic": "public administration",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 12,
+          "topic": "taxation",
+          "coverage": "generic_only",
+          "generic_suite": "economy",
+          "rights_review_required": false
+        },
+        {
+          "point": 13,
+          "topic": "state services",
+          "coverage": "generic_only",
+          "generic_suite": "defense-continuity",
+          "rights_review_required": false
+        },
+        {
+          "point": 14,
+          "topic": "judiciary",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 15,
+          "topic": "territorial administration",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 16,
+          "topic": "electoral rights",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 17,
+          "topic": "infrastructure",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 18,
+          "topic": "collective bargaining / ownership",
+          "coverage": "partial_mapped_proxy",
+          "generic_suite": "social",
+          "rights_review_required": true,
+          "mapped_proxy": "frv1-benedetti-branch-wage",
+          "limit": "collective wage rule only; other components not verified"
+        },
+        {
+          "point": 19,
+          "topic": "industrial investment",
+          "coverage": "generic_only",
+          "generic_suite": "economy",
+          "rights_review_required": false
+        },
+        {
+          "point": 20,
+          "topic": "customs",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        },
+        {
+          "point": 21,
+          "topic": "agriculture",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 22,
+          "topic": "defense / digital",
+          "coverage": "generic_only",
+          "generic_suite": "defense-continuity",
+          "rights_review_required": false
+        },
+        {
+          "point": 23,
+          "topic": "territorial security",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 24,
+          "topic": "social protection / pensions",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": true
+        },
+        {
+          "point": 25,
+          "topic": "international cooperation",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        }
+      ]
+    },
+    {
+      "id": "manifesto",
+      "url": "https://www.les-nationalistes.com/notre-combat/manifeste-nationaliste/",
+      "points": [
+        {
+          "point": 1,
+          "topic": "sovereignty / treaties",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        },
+        {
+          "point": 2,
+          "topic": "territorial integrity",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 3,
+          "topic": "language",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 4,
+          "topic": "regional identity",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 5,
+          "topic": "defense / conscription",
+          "coverage": "generic_only",
+          "generic_suite": "defense-continuity",
+          "rights_review_required": true
+        },
+        {
+          "point": 6,
+          "topic": "discriminatory nationality",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 7,
+          "topic": "speech / media",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 8,
+          "topic": "religious freedom",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 9,
+          "topic": "family / equal rights",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 10,
+          "topic": "state organization",
+          "coverage": "generic_only",
+          "generic_suite": "institutions",
+          "rights_review_required": false
+        },
+        {
+          "point": 11,
+          "topic": "political pluralism",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 12,
+          "topic": "electoral rights",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 13,
+          "topic": "judicial safeguards",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 14,
+          "topic": "education",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 15,
+          "topic": "culture",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 16,
+          "topic": "religious education",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": true
+        },
+        {
+          "point": 17,
+          "topic": "social partners",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 18,
+          "topic": "economic governance",
+          "coverage": "generic_only",
+          "generic_suite": "economy",
+          "rights_review_required": false
+        },
+        {
+          "point": 19,
+          "topic": "trade / self-sufficiency",
+          "coverage": "generic_only",
+          "generic_suite": "international",
+          "rights_review_required": false
+        },
+        {
+          "point": 20,
+          "topic": "currency / credit",
+          "coverage": "generic_only",
+          "generic_suite": "long-horizon",
+          "rights_review_required": false
+        },
+        {
+          "point": 21,
+          "topic": "infrastructure",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 22,
+          "topic": "agriculture",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 23,
+          "topic": "environment",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        },
+        {
+          "point": 24,
+          "topic": "health / social protection",
+          "coverage": "generic_only",
+          "generic_suite": "social",
+          "rights_review_required": false
+        },
+        {
+          "point": 25,
+          "topic": "national symbols",
+          "coverage": "unmapped",
+          "generic_suite": null,
+          "rights_review_required": false
+        }
+      ]
+    }
+  ]
+}
