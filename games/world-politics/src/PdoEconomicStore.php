@@ -173,7 +173,10 @@ final class PdoEconomicStore
             }
             $result=$this->apply($sim,$operation,$payload,$commandId);
             $revision=(int)$row['revision']+1;
-            if($operation==='clock'&&isset($sim->snapshot()['daily_bridge']))$result['bridged_proposals']=$this->bridgeDaily($sim,$world,$payload['target_day'],$revision);
+            if($operation==='clock'&&isset($sim->snapshot()['daily_bridge'])){
+                $result['bridged_proposals']=$this->bridgeDaily($sim,$world,$payload['target_day'],$revision);
+                if($sim->snapshot()['daily_bridge']===WorldEconomicSimulation::EU_BRIDGE_VERSION)$result['eu_trade_decisions']=$this->settleEu($sim,$world,$payload['target_day']);
+            }
             $after=$sim->hash();
             $response=[
                 'status'=>$operation==='propose'?202:200,
@@ -248,6 +251,24 @@ final class PdoEconomicStore
             $update->execute([hash('sha256',self::json($assumptions)),$policyId,$revision,$world,$id]);
             if($update->rowCount()!==1)throw new \DomainException('Bridge acknowledgment conflict');
             $out[]=['source_event_id'=>$id,'policy_id'=>$policyId,'status'=>'proposed','binding_effect'=>false];
+        }
+        return $out;
+    }
+
+    private function settleEu(WorldEconomicSimulation $sim,string $world,string $day):array{
+        require_once __DIR__.'/EuCareerTrade.php';
+        $s=$sim->snapshot();$out=[];
+        foreach($s['policies'] as $id=>$p){
+            if($p['status']!=='proposed'||isset($s['eu_trade_decisions'][$id])||!str_starts_with($id,'daily-bridge-')||EuCareerTrade::due($p)!==$day)continue;
+            $q=$this->pdo->prepare("SELECT event_id,payload_json,payload_sha FROM wp_diplomatic_outbox WHERE world_id=? AND economic_policy_id=? AND status='delivered' FOR UPDATE");
+            $q->execute([$world,$id]);$rows=$q->fetchAll(\PDO::FETCH_ASSOC);
+            if(count($rows)!==1)throw new \DomainException('EU review requires unique delivered diplomatic source');
+            $r=$rows[0];$env=json_decode($r['payload_json'],true,32,JSON_THROW_ON_ERROR);
+            if(!hash_equals($r['payload_sha'],hash('sha256',$r['payload_json']))||$env['world_id']!==$world||$env['event_id']!==$r['event_id']
+                ||$env['from']!==$p['from']||$env['to']!==$p['to']||$env['action']!=='sanctions_proposal'
+                ||$id!=='daily-bridge-'.substr(hash('sha256',$world.'|'.$r['event_id']),0,32))
+                throw new \DomainException('EU review diplomatic provenance mismatch');
+            $out[]=$sim->settleEuRestriction($this->principal,$id);
         }
         return $out;
     }

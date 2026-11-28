@@ -1,0 +1,141 @@
+{
+  "schema": "fr-v1-programme-review-2026-11-28-v1",
+  "checked_on": "2026-11-28",
+  "election_year": 2027,
+  "classification": "source_page_recheck_not_full_document_extraction",
+  "final_ballot_verified": false,
+  "rows": {
+    "jean-luc-melenchon": {
+      "url": "https://melenchon2027.fr/programme/livre",
+      "access": "retrieved",
+      "finding": "2027 book and 2025/2022 archives separated; full measure-to-runtime coverage not established.",
+      "complete_implementation_verified": false
+    },
+    "bruno-retailleau": {
+      "url": "https://www.avecretailleau.fr/projet/faq",
+      "access": "retrieved",
+      "finding": "60-question FAQ points to authoritative costed booklet; implementation completeness not established.",
+      "complete_implementation_verified": false
+    },
+    "nicolas-dupont-aignan": {
+      "url": "https://www.debout-la-france.fr/projet/produire-en-france/",
+      "access": "retrieved",
+      "finding": "Industry project and PDF link observed; whole 2027 edition coverage not established.",
+      "complete_implementation_verified": false
+    },
+    "marine-tondelier": {
+      "url": "https://lesecologistes.fr/pages/6ImK65GKUnvibm33WGkjkj/projet-2027",
+      "access": "retrieved",
+      "finding": "Party 2027 project portal; individual candidacy and runtime coverage not certified.",
+      "complete_implementation_verified": false
+    },
+    "edouard-philippe": {
+      "url": "https://www.edouardphilippe.fr/programme",
+      "access": "retrieved",
+      "finding": "Volume 1 and themes, updated 2026-11-26; further material and runtime coverage not certified.",
+      "complete_implementation_verified": false
+    },
+    "gabriel-attal": {
+      "url": "https://attalpresident.fr/programme",
+      "access": "retrieved",
+      "finding": "Campaign page lists 173 initial measures; exhaustive implementation not established.",
+      "complete_implementation_verified": false
+    },
+    "raphael-glucksmann": {
+      "url": "https://glucks2027.fr/revolution-ecologique/",
+      "access": "retrieved",
+      "finding": "First ecological programme booklet and first 100 days; partial scope.",
+      "complete_implementation_verified": false
+    },
+    "dominique-de-villepin": {
+      "url": "https://lafrancehumaniste.fr/france2027.html",
+      "access": "retrieved",
+      "finding": "258 proposals advertised; site describes ongoing project construction.",
+      "complete_implementation_verified": false
+    },
+    "david-lisnard": {
+      "url": "https://www.unenouvelleenergie.fr/notre-programme/",
+      "access": "retrieved",
+      "finding": "Party 2027 programme; individual runtime coverage not established.",
+      "complete_implementation_verified": false
+    },
+    "fabien-roussel": {
+      "url": "https://www.fabienroussel2027.fr/",
+      "access": "retrieved",
+      "finding": "Campaign landing page; no complete programme established from this page.",
+      "complete_implementation_verified": false
+    },
+    "nathalie-arthaud": {
+      "url": "https://www.lutte-ouvriere.org/portail/rubrique/presidentielle-2027-la-campagne-de-nathalie-arthaud.html",
+      "access": "retrieved",
+      "finding": "Campaign news page; no complete executable programme established.",
+      "complete_implementation_verified": false
+    },
+    "clara-egger": {
+      "url": "https://solutiondemocratique.fr/programme-presidentielle/",
+      "access": "retrieved",
+      "finding": "2027 programme page; exhaustive runtime mapping not established.",
+      "complete_implementation_verified": false
+    },
+    "juan-branco": {
+      "url": "https://ruches.org/",
+      "access": "retrieved",
+      "finding": "Campaign site links La Voie; inventory and complete runtime mapping not established.",
+      "complete_implementation_verified": false
+    },
+    "antoine-mikolajczak": {
+      "url": "https://parti-equinoxe.fr/contre-budget-2027/",
+      "access": "retrieved",
+      "finding": "2027 counter-budget and programme links; not full runtime mapping.",
+      "complete_implementation_verified": false
+    },
+    "bernard-cazeneuve": {
+      "url": "https://bc2027.fr/",
+      "access": "retrieved",
+      "finding": "Campaign letter and project; no complete executable inventory established.",
+      "complete_implementation_verified": false
+    },
+    "eric-zemmour": {
+      "url": "https://www.ericzemmour.fr/",
+      "access": "retrieved",
+      "finding": "Campaign priorities; full reviewed edition not established.",
+      "complete_implementation_verified": false
+    },
+    "xavier-bertrand": {
+      "url": "https://www.nousfrance.fr/",
+      "access": "retrieved",
+      "finding": "Movement and proposal links; final programme edition not established.",
+      "complete_implementation_verified": false
+    },
+    "florian-philippot": {
+      "url": "https://les-patriotes.fr/",
+      "access": "retrieved",
+      "finding": "Movement site and project link; no final verified runtime edition.",
+      "complete_implementation_verified": false
+    },
+    "francois-asselineau": {
+      "url": "https://upr.fr/notre-programme",
+      "access": "retrieved",
+      "finding": "2027 programme expressly announced as forthcoming; 2022 archive excluded.",
+      "complete_implementation_verified": false
+    },
+    "marine-le-pen": {
+      "url": "https://marinelepen.com/",
+      "access": "retrieved",
+      "finding": "Official campaign landing page; no complete 2027 programme established.",
+      "complete_implementation_verified": false
+    },
+    "anasse-kazib": {
+      "url": "https://www.revolutionpermanente.fr/28h-expropriation-des-secteurs-strategiques-RP-presente-les-premieres-mesures-de-sa-candidature?amp=1",
+      "access": "restricted",
+      "finding": "Source fetch restricted; previous documentary state retained, not reverified.",
+      "complete_implementation_verified": false
+    },
+    "olivier-becht": {
+      "url": "https://becht2027.fr/projet-france/",
+      "access": "retrieved",
+      "finding": "Five refoundation themes and ongoing publication; full runtime coverage not established.",
+      "complete_implementation_verified": false
+    }
+  }
+}

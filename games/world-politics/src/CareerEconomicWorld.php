@@ -65,7 +65,7 @@ final class CareerLegislativePrincipal implements InstitutionalActorAuthorizer{
 final class CareerEconomicWorld
 {
     private static function json(array $x):string{return json_encode($x,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);}
-    public static function seed(\PDO $db,string $world,string $day,bool $expandedProgramme=false,bool $humanBallots=false,bool $careerDiplomacy=false,bool $expandedFinance=false):void{
+    public static function seed(\PDO $db,string $world,string $day,bool $expandedProgramme=false,bool $humanBallots=false,bool $careerDiplomacy=false,bool $expandedFinance=false,bool $euAuthorization=false):void{
         CareerInstitutionLedger::check($db->inTransaction()&&$day===CareerScoreContract::START,'economic bootstrap requires opening transaction');
         $put=static function(string $sql,array $params)use($db):void{$q=$db->prepare($sql);$q->execute($params);};
         $bundle=GlobalReferenceBundle::published();$sha=(new PdoGlobalReferenceBundles($db))->install($bundle);
@@ -83,7 +83,7 @@ final class CareerEconomicWorld
         $org=new OrganizationSimulation($world,$day,$bundle->actors,[]);$os=$org->snapshot();
         $put('INSERT INTO wp_organization_states(world_id,state_json,state_sha,actors_sha,charters_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($os),$org->hash(),$os['actors_sha'],$os['charters_sha']]);
         $econ=new WorldEconomicSimulation($world,$day,$bundle->actors,$bundle->references);
-        if($careerDiplomacy)$econ->enableDailyBridge();
+        if($careerDiplomacy)$econ->enableDailyBridge($euAuthorization);
         $put('INSERT INTO wp_economic_states(world_id,state_json,state_sha,reference_sha,actor_registry_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($econ->snapshot()),$econ->hash(),$bundle->references->hash(),$bundle->actors->hash()]);
         // The opening macro/debt/demography/service/firm inputs are identical to
         // Investiture. Legacy automatic finance and trade bridges stay off;
@@ -115,7 +115,8 @@ final class CareerEconomicWorld
         $dom=(new PdoDomesticPolicyStore($db,new CareerEconomicDomesticPrincipal($db,$p)))->read($world);
         $econ=(new PdoEconomicStore($db,$bundle->actors,$bundle->references,$p))->read($world);
         CareerInstitutionLedger::check($dom['state']['day']===$day&&$econ['state']['day']===$day,'economic publication mismatch');
-        return ['world_id'=>$world,'day'=>$day,'reference_bundle_sha'=>$sha,'domestic'=>$dom,'economy'=>$econ,'rankable'=>false];
+        require_once __DIR__.'/FrenchFiscalQualification.php';
+        return ['world_id'=>$world,'day'=>$day,'reference_bundle_sha'=>$sha,'domestic'=>$dom,'economy'=>$econ,'fiscal_qualification'=>FrenchFiscalQualification::report($dom['state']),'rankable'=>false];
     }
     /** Operator-only daily tick. Reuses existing recoverable multi-store coordinator. */
     public static function tick(callable $connect,string $world,string $target):array{

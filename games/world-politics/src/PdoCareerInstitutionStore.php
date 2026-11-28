@@ -681,7 +681,7 @@ final class PdoCareerInstitutionStore
         WorldMutationFence::seed($this->db,$world);
         $s=CareerInstitutionLedger::initial($world,'FR','career',$day);$j=CareerInstitutionLedger::json($s);
         $this->query('INSERT INTO wp_career_ledgers(world_id,initial_json,state_json,state_sha) VALUES(?,?,?,?)',[$world,$j,$j,CareerInstitutionLedger::digest($s)]);
-        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true,true);
+        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true,true,true);
         $this->seedAutonomousLocked($world,['committed_day'=>$day,'revision'=>0],$secret);
         $this->seedFrenchSupplementLocked($world,['committed_day'=>$day,'revision'=>0],true);
         require_once __DIR__.'/FrenchCareerProcedures.php';
@@ -691,7 +691,7 @@ final class PdoCareerInstitutionStore
         $e['evidence_sha']=CareerParticipation::digest($e);$this->applyLocked($e,$this->evidence->sign($e));
         $this->query('INSERT INTO wp_career_public_worlds(world_id) VALUES(?)',[$world]);
         $no=(int)$this->db->lastInsertId();
-        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|'.FrenchCareerProcedures::FINANCE_VERSION.'|aid-trade-v1');
+        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|'.FrenchCareerProcedures::FINANCE_VERSION.'|aid-trade-v1|fr-eu-restrictive-measures-v1');
         return ['world_id'=>$world,'universe_no'=>$no];
     }
     private static function seasonEnd():string{

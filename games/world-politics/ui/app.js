@@ -99,8 +99,17 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  if(pres&&!c.occupied_offices.some(o=>o.office==='prime-minister')&&available.length){const s=select($('cabinet'),'Nommer un Premier ministre',available);button($('cabinet'),'Nommer',()=>cabinetAction('appoint_pm',pres,s.value));}
  if(pm){if(available.length){const s=select($('cabinet'),'Ministre proposé',available);const p=select($('cabinet'),'Portefeuille',Object.keys(labels).filter(k=>!['president','prime-minister'].includes(k)).map(k=>[k,labels[k]]));button($('cabinet'),'Proposer la nomination',()=>cabinetAction('propose_minister',pm,s.value,p.value));}button($('cabinet'),'Présenter la démission',async()=>{if(confirm('Présenter la démission du gouvernement ?'))await cabinetAction('resign_pm',pm);});}
  if(pres)for(const p of c.appointment_proposals)button($('cabinet'),'Confirmer '+p.portfolio+' — '+((c.appointment_candidates||[]).find(a=>a.career_id===p.target)?.name||p.target),()=>cabinetAction('confirm_minister',pres,null,null,p.id));
- const d=e.domestic.state,last=d.days.at(-1);
  const euros=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+ const d=e.domestic.state,last=d.days.at(-1);
+ const fq=e.fiscal_qualification;
+ if(fq){
+  const a=fq.historical_apu_2025,ss=fq.historical_social_2025.consolidated_robss_fsv;
+  line($('economy'),'Références historiques 2025','Recettes publiques '+(a.revenue/10).toLocaleString('fr-FR')+' Md€ ; déficit '+(a.deficit/10).toLocaleString('fr-FR')+' Md€.');
+  line($('economy'),'Sécurité sociale (ROBSS + FSV)','Solde historique '+(ss.balance_million_eur/1000).toLocaleString('fr-FR')+' Md€ ; non additionné aux comptes publics.');
+  for(const x of fq.social_scenario_delta_by_year)line($('economy'),'LFSS '+x.year+' : écart cumulé de solde',euros.format(x.balance_delta_minor/100));
+  line($('economy'),'Fiscalité','Barème historique et diagnostics ; coefficients de comportement non calibrés.');
+ }
+ for(const x of Object.values(e.economy.state.eu_trade_decisions||{}))line($('economy'),'Décision commerciale européenne '+x.target,x.status+' · '+x.day+' (scénario fictif)');
  line($('economy'),'Trésorerie',Number.isFinite(d.balance)?euros.format(d.balance/100):'Non disponible');
  if(last?.treasury){line($('economy'),'Dette publique simulée',euros.format(last.treasury.debt/100));line($('economy'),'Intérêts du jour',euros.format(last.treasury.interest/100));}
  if(last?.ukraine_aid){const a=last.ukraine_aid;line($('economy'),'Aide discrétionnaire à l’Ukraine',(a.discretionary_rate_bps/100).toFixed(0)+' %');line($('economy'),'Économies cumulées projetées',euros.format(a.cumulative_planned_savings_minor/100));}

@@ -20,6 +20,7 @@ final class FrenchV1Release
                 $r[$k][$i]['playable']=$ok;
                 if(!$ok){$r[$k][$i]['availability_code']='programme_incomplete';$r[$k][$i]['availability_label_fr']='Programme encore non disponible';}
             }
+        require_once __DIR__.'/FrenchProgrammeReview.php';$r['programme_source_review']=FrenchProgrammeReview::report();
         $r['explicit_v1_source_editions_allowed']=false;$r['release_profile']=self::VERSION;
         return $r;
     }

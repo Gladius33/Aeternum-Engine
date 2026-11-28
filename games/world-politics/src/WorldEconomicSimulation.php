@@ -49,10 +49,12 @@ final class WorldEconomicSimulation
     }
 
     public const DAILY_BRIDGE_VERSION='wp54r-daily-sanctions-bridge-v1';
-    public function enableDailyBridge():void
+    public const EU_BRIDGE_VERSION='fr-eu-restrictive-measures-v1';
+    public function enableDailyBridge(bool $eu=false):void
     {
         if(isset($this->state['daily_bridge'])||$this->state['events']!==[]||$this->state['commands']!==[])throw new \DomainException('Daily bridge must be pinned at bootstrap');
-        $this->state['daily_bridge']=self::DAILY_BRIDGE_VERSION;
+        $this->state['daily_bridge']=$eu?self::EU_BRIDGE_VERSION:self::DAILY_BRIDGE_VERSION;
+        if($eu)$this->state['eu_trade_decisions']=[];
     }
     /**
      * @param array<string,mixed> $snapshot
@@ -65,9 +67,9 @@ final class WorldEconomicSimulation
     ):self {
         self::fields($snapshot,[
             'world_id','day','rules_version','actors_sha','reference_sha',
-            'policies','projections','events','commands',...(array_key_exists('daily_bridge',$snapshot)?['daily_bridge']:[])
+            'policies','projections','events','commands',...(array_key_exists('daily_bridge',$snapshot)?['daily_bridge']:[]),...(array_key_exists('eu_trade_decisions',$snapshot)?['eu_trade_decisions']:[])
         ]);
-        if(array_key_exists('daily_bridge',$snapshot)&&$snapshot['daily_bridge']!==self::DAILY_BRIDGE_VERSION)throw new \DomainException('Unknown economic bridge version');
+        if(array_key_exists('daily_bridge',$snapshot)&&!in_array($snapshot['daily_bridge'],[self::DAILY_BRIDGE_VERSION,self::EU_BRIDGE_VERSION],true))throw new \DomainException('Unknown economic bridge version');
         if (!is_string($snapshot['world_id']) || !is_string($snapshot['day'])) {
             throw new \InvalidArgumentException('Invalid persisted world or date');
         }
@@ -132,6 +134,19 @@ final class WorldEconomicSimulation
             }
             self::day($event['on']);
         }
+        $eu=($snapshot['daily_bridge']??null)===self::EU_BRIDGE_VERSION;
+        if($eu!==array_key_exists('eu_trade_decisions',$snapshot))throw new \DomainException('EU trade edition pin mismatch');
+        if($eu){
+            require_once __DIR__.'/EuCareerTrade.php';
+            if(!is_array($snapshot['eu_trade_decisions']))throw new \DomainException('Invalid EU trade decisions');
+            foreach($snapshot['policies'] as $id=>$p)if(str_starts_with($id,'daily-bridge-')&&$p['status']!=='proposed'&&!isset($snapshot['eu_trade_decisions'][$id]))throw new \DomainException('EU bridge approval without decision');
+            foreach($snapshot['eu_trade_decisions'] as $id=>$d){
+                $p=$snapshot['policies'][$id]??null;
+                if($p===null||$d!==EuCareerTrade::decision($snapshot['world_id'],$p,$d['day'])||$d['day']>$snapshot['day']
+                    ||($d['approved']?($p['approved_on']!==$d['day']||!in_array($p['status'],['authorized','effective'],true)):($p['approved_on']!==null||$p['status']!=='proposed')))
+                    throw new \DomainException('EU trade decision replay mismatch');
+            }
+        }
         $self->state=$snapshot;
         return $self;
     }
@@ -175,6 +190,7 @@ final class WorldEconomicSimulation
         self::id($policyId);self::id($commandId);
         $policy=$this->state['policies'][$policyId]??null;
         if ($policy===null) throw new \DomainException('Unknown policy');
+        if(($this->state['daily_bridge']??null)===self::EU_BRIDGE_VERSION&&str_starts_with($policyId,'daily-bridge-')&&!(($this->state['eu_trade_decisions'][$policyId]['approved']??false)===true))throw new \DomainException('EU legal decision required');
         $from=$policy['from'];
         $this->authorize($principal,$from,'economy.approve');
         if (!$principal->legalApproval($this->state['world_id'],$from,'trade_restriction')) {
@@ -242,6 +258,30 @@ final class WorldEconomicSimulation
         return $this->record($commandId,'clock',$targetDay,[
             'day'=>$targetDay,'effective_policies'=>$due
         ]);
+    }
+
+    /** Only the scheduler, after checking the durable diplomatic outbox,
+     * can certify the fictional EU decision. No player-supplied legal flag. */
+    public function settleEuRestriction(EconomicPolicyPrincipal $service,string $id):array{
+        $w=$this->state['world_id'];$day=$this->state['day'];
+        if(($this->state['daily_bridge']??null)!==self::EU_BRIDGE_VERSION||!$service->allows($w,$service->actorId(),'economy.clock'))
+            throw new \DomainException('EU scheduler authority required');
+        require_once __DIR__.'/EuCareerTrade.php';
+        $p=$this->state['policies'][$id]??null;
+        if($p===null||$p['status']!=='proposed'||isset($this->state['eu_trade_decisions'][$id]))throw new \DomainException('No pending EU review');
+        $d=EuCareerTrade::decision($w,$p,$day);
+        $this->state['eu_trade_decisions'][$id]=$d;
+        if($d['approved']){
+            $authority=new class($w) implements EconomicPolicyPrincipal{
+                public function __construct(private readonly string $world){}
+                public function actorId():string{return 'eu-scenario-clerk';}
+                public function allows(string $w,string $a,string $p):bool{return $w===$this->world&&$a==='state_fr'&&$p==='economy.approve';}
+                public function legalApproval(string $w,string $s,string $i):bool{return $w===$this->world&&$s==='state_fr'&&$i==='trade_restriction';}
+            };
+            $this->authorizeRestriction($authority,$id,'eu-approval-'.substr(hash('sha256',$w.'|'.$id),0,32));
+        }
+        ksort($this->state['eu_trade_decisions'],SORT_STRING);
+        return $d;
     }
 
     /** Read scenario impacts without exposing them as historical statistics. */

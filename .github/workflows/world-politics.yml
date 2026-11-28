@@ -32,6 +32,8 @@ jobs:
           find tests -maxdepth 1 -name 'wp*.php' -print0 | xargs -0 -n1 php -l
       - name: France V1 procedural regression
         run: php tests/wp134-fr-v1.php
+      - name: France V1 fiscal, EU and multi-year qualification
+        run: php tests/wp135-fr-qualification.php
       - name: Political identity domain tests
         run: php tests/wp01-political-roster.php
       - name: REST contract tests (no running server)
