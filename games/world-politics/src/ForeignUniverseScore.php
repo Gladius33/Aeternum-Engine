@@ -64,6 +64,14 @@ final class ForeignUniverseScore
             $no===null?[]:[$no])->fetchAll(\PDO::FETCH_ASSOC);
         return array_map(fn($r)=>['country'=>$r['country_code'],'cohort_sha'=>$r['cohort_sha'],'players'=>(int)$r['players']],$rows);
     }
+    public static function assertPeriod(array $r):array{
+        $end=$r['left_on']??$r['committed_day'];$days=self::days($r['joined_on'],$end);
+        $p=self::points($days,(int)$r['opening_index'],self::samples($r));
+        if($r['country_code']==='FR'||(int)$r['eligible']!==1||$end>$r['committed_day']||$r['through_day']!==$end
+            ||$p===null||$days!==(int)$r['elapsed_control_days']||$p['score']!==(int)$r['score']||$p['gain_bps']!==(int)$r['gain_bps'])
+            throw new \DomainException('Foreign score published arithmetic');
+        return $p;
+    }
     public static function rankings(\PDO $db,AlphaSession $s,?int $no,string $cohort,int $page=1):array{
         if(!$s->active())throw new AlphaHttpError(401,'authentication_required');
         if(!preg_match('/^[a-f0-9]{64}$/D',$cohort)||$page<1||$page>100000)throw new AlphaHttpError(422,'invalid_score_query');
@@ -78,9 +86,7 @@ final class ForeignUniverseScore
           SELECT * FROM ranked ORDER BY rank_no,account_id LIMIT 50 OFFSET '.$offset,$no===null?[$cohort]:[$cohort,$no])->fetchAll(\PDO::FETCH_ASSOC);
         $out=[];foreach($rows as $r){
             $end=$r['left_on']??$r['committed_day'];$days=self::days($r['joined_on'],$end);
-            $p=self::points($days,(int)$r['opening_index'],self::samples($r));
-            if($end>$r['committed_day']||$r['through_day']!==$end||$p===null||$days!==(int)$r['elapsed_control_days']
-                ||$p['score']!==(int)$r['score']||$p['gain_bps']!==(int)$r['gain_bps'])throw new \DomainException('Foreign score published arithmetic');
+            $p=self::assertPeriod($r);
             $out[]=['rank'=>(int)$r['rank_no'],'player'=>'joueur-'.substr(hash('sha256','wp102-universe/'.$r['account_id']),0,20),
                 'is_you'=>$r['account_id']===$s->id,'country'=>$r['country_code'],'universe_no'=>(int)$r['universe_no'],
                 'joined_on'=>$r['joined_on'],'through_day'=>$end,'left_on'=>$r['left_on'],'control_days'=>$days,

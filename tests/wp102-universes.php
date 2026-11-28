@@ -257,6 +257,12 @@ $deCohort130=array_values(array_filter($foreignCohorts130,fn($r)=>$r['country']=
 $deRank130=call102('GET','/universes/'.$no.'/rankings/foreign-score/'.$deCohort130,null,2);
 ck102($deRank130['status']===200&&count($deRank130['body']['rows'])===1&&$deRank130['body']['rows'][0]['score']===0&&!$deRank130['body']['official_ranking_eligible'],'WP131 foreign opening score pinned to actual claim');
 ck102(count(array_filter($foreignCohorts130,fn($r)=>$r['country']==='SA'))===0,'WP131 missing Saudi household proxy excluded');
+$combined131=call102('GET','/universes/'.$no.'/rankings/combined',null,2);
+ck102($combined131['status']===200&&!$combined131['body']['official_ranking_eligible']&&!$combined131['body']['career_included']
+    &&count(array_filter($combined131['body']['rows'],fn($r)=>$r['country']==='FR'))===1
+    &&count(array_filter($combined131['body']['rows'],fn($r)=>$r['country']==='DE'))===1,'WP131 combined executive score FR and DE with explicit experimental scope');
+$combinedGlobal131=call102('GET','/universe-rankings/global/combined',null,2);
+ck102($combinedGlobal131['status']===200&&$combinedGlobal131['body']['scope']==='global','WP131 global combined executive ranking');
 $current130=$ivDe['body']['national_fiscal_ledger']['current_fiscal_ratios'];
 ck102($current130['nominal_output_reference_units']===1000000000&&$current130['gross_debt_bps']===intdiv($ivDe['body']['national_fiscal_ledger']['state']['stocks']['gross_debt'],100000)&&!$current130['rankable'],'WP130 authenticated opening current fiscal ratios');
 $budgetParams130=['receipts_change_bps'=>500,'primary_spending_change_bps'=>-500];
@@ -415,6 +421,7 @@ ck102((int)$r105['elapsed_control_days']===1,'WP105 former player score remains 
 require_once __DIR__.'/../games/world-politics/src/UniverseAudit.php';
 $aud=\Aeternum\WorldPolitics\UniverseAudit::inspect($db,$no);
 ck102($aud['integrity']==='passed'&&$aud['human_slots']===42&&$aud['recomputed_scores']===3,'WP110 independent committed universe audit');
+ck102($aud['recomputed_foreign_scores']>0&&$aud['fiscal_checkpoint']['countries']===42,'WP132 foreign score and fiscal audit');
 $aud=\Aeternum\WorldPolitics\UniverseAudit::inspect($db,$spareNo);
 ck102($aud['integrity']==='passed'&&$aud['human_slots']===0,'WP110 empty active universe audit');
 

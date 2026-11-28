@@ -14,3 +14,6 @@ Apply migration 047 before creating v4 fiscal worlds on an existing database. `W
 
 
 Migration 048 is required before updating existing managed deployments. Back up and restore the foreign-period score table together with the control periods and fiscal checkpoints; existing active foreign periods are intentionally not assigned a retroactive baseline. Foreign scores are experimental, isolated by country/model cohort, and must not be advertised as a unified competitive ranking. Browser acceptance must include both global and universe cohort views, missing data and frozen former-control periods.
+
+
+The combined managed executive ranking is a provisional cross-country raw-points view; it is not calibrated and does not include the distinct career competition. Run the real browser test from the exact archive against an isolated empty MariaDB database and loopback only, with `WP_TEST_ISOLATED=YES`, valid alpha invitation and career evidence key: `python -m playwright install chromium`, start the PHP front controller on port 18733, then `python tests/wp133-browser.py`. The single World Politics workflow includes this acceptance and requires it before publishing the source handoff. The managed-universe audit now checks foreign scores and fiscal checkpoint digests; it does not certify economic accuracy.

@@ -508,8 +508,69 @@ jobs:
           done
           python3 tests/wp123-research-multinode.py
 
+  wp133-browser-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+          MARIADB_DATABASE: wp_browser_test
+          MARIADB_USER: wp_test
+          MARIADB_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      WP_TEST_ISOLATED: 'YES'
+      WP_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=wp_browser_test;charset=utf8mb4
+      WP_DB_USER: wp_test
+      WP_DB_PASSWORD: ci-only
+      WP_ALPHA_INSTALL: 'YES'
+      WP_ALPHA_ENABLED: 'YES'
+      WP_ALPHA_LOOPBACK: 'YES'
+      WP_ALPHA_INVITE: ci-only-private-alpha-enrollment-secret
+      WP_CAREER_EVIDENCE_KEY: ci-only-career-evidence-key-not-for-deployment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - name: Install pinned browser test driver
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wp-browser-venv"
+          "$RUNNER_TEMP/wp-browser-venv/bin/pip" install playwright==1.51.0
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Real browser against exact reduced source archive
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          bash games/world-politics/bin/package-alpha.sh "$GITHUB_SHA" "$tmp/source.tar.gz"
+          python3 games/world-politics/bin/verify-alpha.py "$GITHUB_SHA" "$tmp/source.tar.gz"
+          tar -xzf "$tmp/source.tar.gz" -C "$tmp"
+          cd "$tmp/world-politics"
+          php games/world-politics/bin/install-alpha.php
+          php -S 127.0.0.1:18733 -t games/world-politics/public games/world-politics/public/index.php > "$tmp/browser-http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$tmp/browser-http.log"; rm -rf "$tmp"' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" tests/wp133-browser.py
+
   wp125-source-handoff:
-    needs: [headless-contract, mariadb-rosters, private-alpha-http, research-isolated-http]
+    needs: [headless-contract, mariadb-rosters, private-alpha-http, research-isolated-http, wp133-browser-acceptance]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

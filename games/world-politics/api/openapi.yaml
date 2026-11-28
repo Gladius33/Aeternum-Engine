@@ -91,6 +91,24 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /universe-rankings/global/combined:
+    get:
+      summary: Provisional cross-country executive scores, uncalibrated, separate from careers
+      responses:
+        '200': {description: Best scored executive period per account; missing scores excluded}
+        '401': {description: Authentication required}
+  /universes/{universeNo}/rankings/combined:
+    get:
+      summary: Provisional cross-country executive scores within one managed universe
+      parameters:
+        - in: path
+          name: universeNo
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Best scored executive period per account}
+        '401': {description: Authentication required}
+        '404': {description: Unknown universe}
   /universe-rankings/global/foreign-score/{cohort}:
     get:
       summary: Experimental global ranking in one compatible foreign country cohort

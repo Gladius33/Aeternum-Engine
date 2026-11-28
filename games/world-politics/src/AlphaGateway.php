@@ -208,6 +208,14 @@ final class AlphaGateway
                 if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                 return self::ok(201,(new UniverseLobby($this->db()))->join($session,$body,$h['idempotency-key']));
             }
+            if($method==='GET'&&preg_match('~^/api/v1/universe-rankings/global/combined(?:/([1-9][0-9]{0,2}))?$~D',$path,$mix)){
+                require_once __DIR__.'/ExecutiveCombinedRanking.php';
+                return self::ok(200,ExecutiveCombinedRanking::read($this->db(),$session,null,isset($mix[1])?(int)$mix[1]:1));
+            }
+            if($method==='GET'&&preg_match('~^/api/v1/universes/([1-9][0-9]{0,8})/rankings/combined(?:/([1-9][0-9]{0,2}))?$~D',$path,$mix)){
+                require_once __DIR__.'/ExecutiveCombinedRanking.php';
+                return self::ok(200,ExecutiveCombinedRanking::read($this->db(),$session,(int)$mix[1],isset($mix[2])?(int)$mix[2]:1));
+            }
             if($method==='GET'&&preg_match('~^/api/v1/universe-rankings/global/foreign-score/([a-f0-9]{64})(?:/([1-9][0-9]{0,5}))?$~D',$path,$fs)){
                 require_once __DIR__.'/ForeignUniverseScore.php';
                 return self::ok(200,ForeignUniverseScore::rankings($this->db(),$session,null,$fs[1],isset($fs[2])?(int)$fs[2]:1));

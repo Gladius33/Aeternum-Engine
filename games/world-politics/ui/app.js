@@ -20,7 +20,7 @@ async function request(path,method='GET',body,etag){
  if(!response.ok){if(response.status===401&&token)reset();throw Error(errText[response.status]||'Erreur HTTP '+response.status);}
  return response.json();
 }
-function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','worlds','countries'])clear($(id));}
+function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
 async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'Erreur de communication.');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 async function login(register=false){const username=$('username').value,password=$('password').value;if(register)await request('/accounts','POST',{username,password,invite:$('invite').value});const r=await request('/sessions','POST',{username,password});token=r.access_token;$('password').value='';$('invite').value='';$('auth').hidden=true;$('game').hidden=false;await lobby();}
 $('auth-form').addEventListener('submit',e=>{e.preventDefault();run(()=>login());});
@@ -327,6 +327,16 @@ async function internationalDashboard(){
   const globalDuration=el('div');
   button(panel,'Classement global par durée',async()=>{clear(globalDuration);for(const p of global.rows)line(globalDuration,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country),p.control_days+' jours');});
   panel.append(globalDuration);
+  const mix=el('div');mix.setAttribute('aria-live','polite');
+  const combined=async globalScope=>{
+   const r=await request(globalScope?'/universe-rankings/global/combined':'/universes/'+d.universe_no+'/rankings/combined');clear(mix);
+   line(mix,'Classement économique transversal',globalScope?'Global, postes exécutifs':'Cet univers, postes exécutifs');
+   line(mix,'Avertissement','Points bruts expérimentaux ; difficulté économique non calibrée entre pays, carrières françaises séparées.');
+   for(const p of r.rows)line(mix,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country),fmt.format(p.score)+' points · '+p.control_days+' jours');
+   if(!r.rows.length)line(mix,'Résultat','Aucun score économique disponible.');
+  };
+  button(panel,'Score transversal de cet univers',()=>combined(false));
+  button(panel,'Score transversal global',()=>combined(true));panel.append(mix);
  }catch(e){line($('international-ranking'),'Classement',e.message);}
  say('Publication internationale au '+d.day+'.');
 }

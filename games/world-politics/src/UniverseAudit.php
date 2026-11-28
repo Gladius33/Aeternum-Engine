@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Aeternum\WorldPolitics;
 require_once __DIR__.'/UniverseScore.php';
 require_once __DIR__.'/UniverseLobby.php';
+require_once __DIR__.'/ForeignUniverseScore.php';
 
 /** Read-only integrity qualification for one managed universe; no secrets,
  * no automatic repair and no assertion of economic calibration. */
@@ -76,9 +77,31 @@ final class UniverseAudit
                 $events=$state[$industry?'corporation_decisions':'ukraine_aid_decisions']??[];
                 if($r['outcome']==='applied'&&!in_array(['day'=>$r['decision_day'],'action'=>$id],$events,true))throw new \DomainException('Missing direct decision evidence');
             }
+            $q=$db->prepare('SELECT s.*,p.joined_on,p.left_on FROM wp_foreign_period_scores s JOIN wp_universe_control_periods p USING(world_id,country_code,generation) WHERE s.world_id=? ORDER BY s.country_code,s.generation LIMIT 10001');
+            $q->execute([$world]);$foreign=$q->fetchAll(\PDO::FETCH_ASSOC);
+            if(count($foreign)>10000)throw new \DomainException('Foreign audit capacity exceeded');
+            $foreignCount=0;$excluded=0;
+            foreach($foreign as $r){
+                if((int)$r['eligible']===0){++$excluded;continue;}
+                ForeignUniverseScore::assertPeriod($r+['committed_day'=>$day]);++$foreignCount;
+            }
+            $q=$db->prepare('SELECT edition,committed_day,config_json,config_sha,state_json,state_sha FROM wp_national_fiscal_worlds WHERE world_id=?');$q->execute([$world]);$f=$q->fetch(\PDO::FETCH_ASSOC);
+            $fiscal=null;
+            if($f!==false){
+                $cfg=json_decode($f['config_json'],true,32,JSON_THROW_ON_ERROR);$st=json_decode($f['state_json'],true,32,JSON_THROW_ON_ERROR);
+                $hash=static fn($v)=>hash('sha256',json_encode($v,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+                if($f['edition']!==$cfg['version']||$f['committed_day']!==$day||$st['day']!==$day
+                    ||!hash_equals($f['config_sha'],$hash($cfg))||!hash_equals($f['state_sha'],$hash($st))
+                    ||array_keys($cfg['countries'])!==array_keys($st['countries']))throw new \DomainException('Fiscal audit checkpoint mismatch');
+                foreach($st['countries'] as $cc=>$country){
+                    if($country['day']!==$day||$country['stocks']['cash']<0||$country['stocks']['gross_debt']<0
+                        ||$country['credit_remaining']<0||$country['arrears']['principal']>$country['stocks']['gross_debt'])throw new \DomainException('Fiscal audit stock bounds');
+                }
+                $fiscal=['edition'=>$f['edition'],'state_sha'=>$f['state_sha'],'config_sha'=>$f['config_sha'],'countries'=>count($st['countries'])];
+            }
             $db->commit();
             return ['universe_no'=>$no,'committed_day'=>$day,'slots'=>count($slots),'human_slots'=>$humans,
-                'control_periods'=>count($periods),'recomputed_scores'=>$countScores,'integrity'=>'passed',
+                'control_periods'=>count($periods),'recomputed_scores'=>$countScores,'recomputed_foreign_scores'=>$foreignCount,'excluded_foreign_scores'=>$excluded,'fiscal_checkpoint'=>$fiscal,'integrity'=>'passed',
                 'official_ranking_eligible'=>false,'qualification'=>'read_only_relational_and_arithmetic'];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
