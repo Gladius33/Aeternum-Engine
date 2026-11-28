@@ -20,3 +20,6 @@ The combined managed executive ranking is a provisional cross-country raw-points
 
 
 Apply migration 049 before running the updated game. The `WP_EXPERIMENTAL_BUDGET_COMMANDS` flag controls new standing preference selections as well as explicit scenarios; existing preferences continue until replaced or certified succession. Include the new table in logical backup/restore. CI intentionally skipped for this source revision; do not qualify it for public deployment before testing.
+
+
+The federated `/api/v1/global-competition` endpoint is available to authenticated players and accessible from both browser modes. It requires a minimum of 365 actual days in office, preserves verified opening career credit, and fails closed when stored score evidence is invalid. It does not merge world clocks or claim economic calibration. Keep the career evidence key and source cohort manifests on restore; the global ranking is recomputed rather than stored.

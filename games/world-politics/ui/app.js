@@ -20,7 +20,7 @@ async function request(path,method='GET',body,etag){
  if(!response.ok){if(response.status===401&&token)reset();throw Error(errText[response.status]||'Erreur HTTP '+response.status);}
  return response.json();
 }
-function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
+function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','global-competition','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
 async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'Erreur de communication.');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 async function login(register=false){const username=$('username').value,password=$('password').value;if(register)await request('/accounts','POST',{username,password,invite:$('invite').value});const r=await request('/sessions','POST',{username,password});token=r.access_token;$('password').value='';$('invite').value='';$('auth').hidden=true;$('game').hidden=false;await lobby();}
 $('auth-form').addEventListener('submit',e=>{e.preventDefault();run(()=>login());});
@@ -119,6 +119,18 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
 async function cohorts(){const scope=$('rank-scope').value==='global'?'global':String(universe);const r=await request('/career-worlds/rankings/'+scope+'/cohorts');clear($('rank-cohort'));for(const c of r.cohorts)option($('rank-cohort'),c.cohort_sha,c.admission_mode+' · '+c.cohort_sha.slice(0,8));await ranking();}
 async function ranking(){clear($('ranking'));const id=$('rank-cohort').value;if(!id){$('ranking').append(el('p','Aucune cohorte.'));return;}const scope=$('rank-scope').value==='global'?'global':String(universe);const r=await request('/career-worlds/rankings/'+scope+'/'+id);if(!r.rows.length)$('ranking').append(el('p','Aucun score qualifié (365 jours effectifs minimum).'));for(const row of r.rows)line($('ranking'),row.rank+'. '+(row.is_you?'Vous':row.player),row.score+' points · '+row.tenure_days+' jours');}
 $('rank-scope').addEventListener('change',()=>run(cohorts));$('rank-cohort').addEventListener('change',()=>run(ranking));$('rank-refresh').addEventListener('click',()=>run(cohorts));
+async function globalCompetition(panel,page=1,snapshot=null){
+ const r=await request('/global-competition'+(snapshot?'/'+page+'/'+snapshot:''));
+ clear(panel);
+ line(panel,'Classement global — tous les modes',fmt.format(r.total)+' joueurs qualifiés');
+ line(panel,'Qualification','365 jours de pouvoir effectif ; le crédit de carrière vérifié est ajouté au temps, sans effacer ce minimum.');
+ line(panel,'Comparabilité','Classement expérimental : modèles économiques non calibrés entre pays et modes.');
+ for(const p of r.rows)line(panel,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country)+' · '+(p.mode==='career'?'Carrière':'Direction nationale'),fmt.format(p.score)+' points · '+p.control_days+' jours + '+p.credit_days+' jours crédités');
+ if(!r.rows.length)line(panel,'Résultat','Aucun joueur n’a encore atteint le seuil requis.');
+ if(page>1)button(panel,'Page précédente',()=>globalCompetition(panel,page-1,r.snapshot));
+ if(page*50<r.total)button(panel,'Page suivante',()=>globalCompetition(panel,page+1,r.snapshot));
+}
+$('global-rank-refresh').addEventListener('click',()=>run(()=>globalCompetition($('global-competition'))));
 
 const countryNames=new Intl.DisplayNames(['fr'],{type:'region'});
 const countryLabel=code=>countryNames.of(code)||code;
@@ -356,6 +368,8 @@ async function internationalDashboard(){
   };
   button(panel,'Score transversal de cet univers',()=>combined(false));
   button(panel,'Score transversal global',()=>combined(true));panel.append(mix);
+  const unified=el('div');unified.setAttribute('aria-live','polite');
+  button(panel,'Classement global tous modes',()=>globalCompetition(unified));panel.append(unified);
  }catch(e){line($('international-ranking'),'Classement',e.message);}
  say('Publication internationale au '+d.day+'.');
 }

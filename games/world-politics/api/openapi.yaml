@@ -91,6 +91,30 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /global-competition:
+    get:
+      summary: Experimental all-mode global competition with verified career credit and 365 actual tenure days
+      responses:
+        '200': {description: Best qualified single period per player, common score arithmetic and snapshot}
+        '401': {description: Authentication required}
+        '429': {description: Rate limited}
+        '503': {description: Evidence verification or capacity failure}
+  /global-competition/{page}/{snapshot}:
+    get:
+      summary: Subsequent page of an unchanged global competition snapshot
+      parameters:
+        - in: path
+          name: page
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 500}
+        - in: path
+          name: snapshot
+          required: true
+          schema: {type: string, pattern: '^[a-f0-9]{64}$'}
+      responses:
+        '200': {description: Verified page}
+        '409': {description: Ranking changed, restart from first page}
+        '422': {description: Invalid page}
   /universe-rankings/global/combined:
     get:
       summary: Provisional cross-country executive scores, uncalibrated, separate from careers

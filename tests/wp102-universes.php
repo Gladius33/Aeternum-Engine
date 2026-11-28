@@ -261,6 +261,8 @@ $combined131=call102('GET','/universes/'.$no.'/rankings/combined',null,2);
 ck102($combined131['status']===200&&!$combined131['body']['official_ranking_eligible']&&!$combined131['body']['career_included']
     &&count(array_filter($combined131['body']['rows'],fn($r)=>$r['country']==='FR'))===1
     &&count(array_filter($combined131['body']['rows'],fn($r)=>$r['country']==='DE'))===1,'WP131 combined executive score FR and DE with explicit experimental scope');
+$federated131=call102('GET','/global-competition',null,2);
+ck102($federated131['status']===200&&$federated131['body']['minimum_actual_tenure_days']===365&&$federated131['body']['rows']===[],'WP131 unified league excludes opening executive claims');
 $combinedGlobal131=call102('GET','/universe-rankings/global/combined',null,2);
 ck102($combinedGlobal131['status']===200&&$combinedGlobal131['body']['scope']==='global','WP131 global combined executive ranking');
 $current130=$ivDe['body']['national_fiscal_ledger']['current_fiscal_ratios'];

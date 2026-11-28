@@ -103,6 +103,11 @@ final class AlphaGateway
                 throw new AlphaHttpError(405,'method_not_allowed');
             }
             if ($path==='/api/v1/me' && $method==='GET') return self::ok(200,['account_id'=>$session->id,'username'=>$session->username]);
+            if($method==='GET'&&preg_match('~^/api/v1/global-competition(?:/([1-9][0-9]{0,2})/([a-f0-9]{64}))?$~D',$path,$gc)){
+                require_once __DIR__.'/GlobalCompetition.php';
+                $accounts->limit('global-competition-account',$session->id,10,60);
+                return self::ok(200,GlobalCompetition::read($this->db(),$session,isset($gc[1])?(int)$gc[1]:1,$gc[2]??null));
+            }
             if($path==='/api/v1/career-worlds'||str_starts_with($path,'/api/v1/career-worlds/')){
                 $secret=getenv('WP_CAREER_EVIDENCE_KEY');
                 if(!is_string($secret)||strlen($secret)<32)throw new AlphaHttpError(404,'not_found');

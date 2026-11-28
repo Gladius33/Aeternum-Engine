@@ -278,6 +278,11 @@ ck(req('GET','/career-worlds/rankings/global/'.$opening.'/2/'.str_repeat('0',64)
 $pubq=$pdo->prepare('SELECT COUNT(*) FROM wp_career_score_latest WHERE world_id=? AND qualified=0');$pubq->execute([$pw]);
 ck((int)$pubq->fetchColumn()===1,'daily score committed atomically');
 $pubClass=\Aeternum\WorldPolitics\CareerScorePublication::class;
+require_once __DIR__.'/../games/world-politics/src/GlobalCompetition.php';
+$globalClass=\Aeternum\WorldPolitics\GlobalCompetition::class;
+$globalBefore=req('GET','/global-competition',null,$etoken);
+ck($globalBefore['status']===200&&$globalBefore['body']['rows']===[]&&$globalBefore['body']['minimum_actual_tenure_days']===365,'WP131 common league excludes unqualified career');
+ck(req('GET','/global-competition/2/'.str_repeat('0',64),null,$etoken)['status']===409,'WP131 global snapshot mismatch rejected');
 ck($pubClass::audit($pdo,$pw)['events']===1,'actual committed score journal verifies');
 $realLedger=$cs->audit($pw);
 // Isolated rolled-back long-window SQL fixture: exercise the positive
@@ -301,6 +306,8 @@ try{
     $pubClass::publish($pdo,$fixture,$end,$dom);
     $positive=$pubClass::rankings($pdo,$eid,null,$opening);
     ck(count($positive['rows'])===1&&$positive['rows'][0]['is_you']&&$positive['rows'][0]['tenure_days']===365,'qualified global ranking');
+    $globalRows=$globalClass::collect($pdo);
+    ck(count($globalRows)===1&&$globalRows[0]['account']===$eid&&$globalRows[0]['mode']==='career'&&$globalRows[0]['score']===$positive['rows'][0]['score'],'WP131 signed career journal included in common league');
     $local=$pubClass::rankings($pdo,$eid,$public['body']['universe_no'],$opening);
     ck($local['rows']===$positive['rows'],'qualified universe ranking');
     $closed=$fixture;$closed['sequence']++;$closed['last_event_sha']=str_repeat('c',64);$closed['series'][$sid]['end']=$end;
@@ -313,6 +320,7 @@ try{
     $exec('UPDATE wp_career_score_latest SET sequence_no=? WHERE world_id=? AND series_id=?',[$fixture['sequence'],$pw,$sid]);
     try{$pubClass::rankings($pdo,$eid,null,$opening);throw new RuntimeException('rolled-back global score accepted');}catch(DomainException $expected){}
     try{$pubClass::rankings($pdo,$eid,$public['body']['universe_no'],$opening);throw new RuntimeException('rolled-back universe score accepted');}catch(DomainException $expected){}
+    try{$globalClass::collect($pdo);throw new RuntimeException('rolled-back unified score accepted');}catch(DomainException $expected){}
     $exec('UPDATE wp_career_score_latest SET sequence_no=? WHERE world_id=? AND series_id=?',[$closed['sequence'],$pw,$sid]);
     ck($pubClass::rankings($pdo,$eid,null,$opening)['rows']===$final['rows'],'restored journal head retains terminal score');
     $exec('UPDATE wp_career_score_latest SET qualified=0 WHERE world_id=? AND series_id=?',[$pw,$sid]);

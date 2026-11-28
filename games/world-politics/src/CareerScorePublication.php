@@ -198,9 +198,9 @@ final class CareerScorePublication
         }
         ksort($out,SORT_STRING);return ['version'=>self::VERSION,'universe_no'=>$no,'cohorts'=>array_values($out),'official_eligible'=>false];
     }
-    public static function rankings(\PDO $db,string $account,?int $no,string $cohort,int $page=1,?string $snapshot=null):array{
-        if(!preg_match('/^[a-f0-9]{64}$/D',$cohort)||$page<1||$page>100||($page>1&&$snapshot===null))
-            throw new \DomainException('Invalid ranking page or missing snapshot');
+    /** Verified internal rows; never expose raw account identifiers over HTTP. */
+    public static function verifiedRows(\PDO $db,?int $no,?string $cohort):array{
+        if($cohort!==null&&!preg_match('/^[a-f0-9]{64}$/D',$cohort))throw new \DomainException('Invalid score cohort');
         // Start from the signed journal, not from mutable qualification or cohort
         // indexes. A missing projection or hidden qualified series must fail
         // closed rather than silently disappear from the league.
@@ -220,11 +220,19 @@ final class CareerScorePublication
             if($pin['world']!==$e['world']||$pin['version']!==self::VERSION||self::cohort($pin,$e['mode'])!==$e['cohort']
                 ||$e['published_day']>$r['committed_day']||(!$p['terminal']&&$e['published_day']!==$r['committed_day']))
                 throw new \DomainException('Uncommitted ranking evidence');
-            if($e['cohort']!==$cohort||!$e['qualified']||(int)$r['account_enabled']!==1||$r['member_account']!==$e['account'])continue;
+            if(($cohort!==null&&$e['cohort']!==$cohort)||!$e['qualified']||(int)$r['account_enabled']!==1||$r['member_account']!==$e['account'])continue;
             $rows[]=['account'=>$e['account'],'universe'=>(int)$r['universe_no'],'series'=>$e['series'],'score'=>$p['score'],
                 'gain'=>$p['purchasing_power_points'],'tenure'=>$p['tenure_days'],'credit'=>$p['credit_days'],
-                'through'=>$p['through'],'terminal'=>$p['terminal'],'evidence_sha'=>CareerInstitutionLedger::digest($e)];
+                'through'=>$p['through'],'terminal'=>$p['terminal'],'evidence_sha'=>CareerInstitutionLedger::digest($e),'cohort_sha'=>$e['cohort']];
         }
+        return $rows;
+    }
+    public static function rankings(\PDO $db,string $account,?int $no,string $cohort,int $page=1,?string $snapshot=null):array{
+        if(!preg_match('/^[a-f0-9]{64}$/D',$cohort)||$page<1||$page>100||($page>1&&$snapshot===null))
+            throw new \DomainException('Invalid ranking page or missing snapshot');
+        // Keep the pre-existing cohort snapshot payload byte-compatible.
+        $rows=self::verifiedRows($db,$no,$cohort);
+        foreach($rows as &$r)unset($r['cohort_sha']);unset($r);
         $ranked=self::rank($rows);$digest=self::key()->sign(['scope'=>$no,'cohort'=>$cohort,'rows'=>$ranked]);
         if($snapshot!==null&&!hash_equals($digest,$snapshot))throw new \DomainException('Ranking changed; restart pagination');
         $out=[];foreach(array_slice($ranked,($page-1)*50,50) as $r){

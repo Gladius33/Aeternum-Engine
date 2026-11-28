@@ -30,6 +30,9 @@ final class ExecutiveCombinedRanking
         }
         return $out;
     }
+    public static function verifiedRows(\PDO $db,?int $no):array{
+        return [...self::rows($db,'wp_universe_period_scores',$no,false),...self::rows($db,'wp_foreign_period_scores',$no,true)];
+    }
     public static function rank(array $rows):array{
         $cmp=static fn($a,$b)=>$b['score']<=>$a['score']?:$b['control_days']<=>$a['control_days']?:$b['gain_bps']<=>$a['gain_bps'];
         usort($rows,fn($a,$b)=>$cmp($a,$b)?:strcmp($a['account'],$b['account'])?:$a['universe_no']<=>$b['universe_no']?:strcmp($a['country'],$b['country'])?:$a['generation']<=>$b['generation']);
@@ -49,7 +52,7 @@ final class ExecutiveCombinedRanking
         $db->exec('SET TRANSACTION READ ONLY');$db->beginTransaction();
         try{
             if($no!==null){$q=$db->prepare('SELECT 1 FROM wp_universes WHERE universe_no=?');$q->execute([$no]);if($q->fetchColumn()===false)throw new AlphaHttpError(404,'not_found');}
-            $rows=self::rank([...self::rows($db,'wp_universe_period_scores',$no,false),...self::rows($db,'wp_foreign_period_scores',$no,true)]);
+            $rows=self::rank(self::verifiedRows($db,$no));
             $out=[];foreach(array_slice($rows,($page-1)*50,50) as $r){
                 $account=$r['account'];unset($r['account'],$r['generation']);
                 $out[]=$r+['player'=>'joueur-'.substr(hash('sha256','wp102-universe/'.$account),0,20),'is_you'=>$account===$s->id];
