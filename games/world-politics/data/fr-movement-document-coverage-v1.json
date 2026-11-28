@@ -563,12 +563,16 @@
   "accession_context": {
     "source_document": "programme",
     "source_section": "preamble",
-    "classification": "documentary_claim_not_prediction",
+    "classification": "playable_concord_path",
     "describes_systemic_crisis": true,
-    "certified_election_required_for_public_career": true,
+    "certified_election_required_for_public_career": false,
     "crisis_grants_office": false,
-    "constitutional_rupture": "externally_certified_fictional_outcome_only",
-    "tactical_path_modelled": false
+    "concord_grants_office_in_open_window": true,
+    "constitutional_rupture": "not_a_player_command",
+    "tactical_path_modelled": true,
+    "path": "fr-concord-accession-v1",
+    "concord_days_for_office": 90,
+    "career_rank_affected": false
   },
   "programme_complete": false
 }

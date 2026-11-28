@@ -2,10 +2,10 @@
 declare(strict_types=1);
 namespace Aeternum\WorldPolitics;
 require_once __DIR__.'/FrenchV1Policy.php';
+require_once __DIR__.'/FrenchConcordAccession.php';
 
-/** Documentary coverage, not a candidate admission or implementation grant.
- * Rights-sensitive proposals remain review records, never executable effects.
- * Generic module presence is not evidence of a source-specific causal link. */
+/** Point coverage remains a review record, not a candidate admission.
+ * Concord accession is a separate counterfactual path. Rights-sensitive proposals stay non-executable. */
 final class FrenchMovementDocumentReview
 {
     public const VERSION='fr-movement-document-coverage-v1';
@@ -19,13 +19,17 @@ final class FrenchMovementDocumentReview
         $p['accession_context']=array_replace($p['accession_context'],$claims);
         unset($p['accession_context']['schema']);
         if($p['schema']!==self::VERSION||$p['person_reference']!=='campaign2027-yvan-benedetti'||$p['programme_complete']!==false||count($p['documents'])!==2
-            ||$p['accession_context']['crisis_grants_office']!==false||$p['accession_context']['tactical_path_modelled']!==false)
+            ||$p['accession_context']['crisis_grants_office']!==false||$p['accession_context']['tactical_path_modelled']!==true
+            ||$p['accession_context']['concord_grants_office_in_open_window']!==true)
             throw new \DomainException('Invalid documentary coverage');
         $a=$p['accession_context'];
         $claimIds=array_column($a['published_claims']??[],'id');
+        $contract=FrenchConcordAccession::contract();
         if($a['source_document']!=='programme'||$a['source_section']!=='preamble'||$a['manifesto_document']!=='manifesto'
-            ||$a['manifesto_legitimacy_points']!==[10,11,12]||$a['certified_election_required_for_public_career']!==true
+            ||$a['manifesto_legitimacy_points']!==[10,11,12]||$a['certified_election_required_for_public_career']!==false
             ||$a['unconstitutional_rupture_scored']!==false||$a['public_career_binding']===''
+            ||$a['path']!==$contract['version']||$a['concord_days_for_office']!==$contract['concord_days_for_office']
+            ||$a['career_rank_affected']!==false
             ||$claimIds!==['regime-unable-to-hold','hierarchical-state','not-submitted-to-assemblies','concord-not-election'])
             throw new \DomainException('Invalid accession doctrine');
         foreach($a['published_claims'] as $c)if(($c['source']??'')===''||($c['claim']??'')==='')throw new \DomainException('Invalid accession claim');
