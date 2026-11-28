@@ -279,6 +279,8 @@ final class UniverseLobby
                 $this->query('INSERT INTO wp_universe_control_periods(world_id,country_code,generation,account_id,joined_on) VALUES(?,?,?,?,?)',[$world,$country,$gen,$s->id,$c['committed_day']]);
                 $this->query("INSERT INTO wp_alpha_members(world_id,account_id,role) VALUES(?,?,'viewer')",[$world,$s->id]);
                 UniverseScore::claim($this->db,$world,$country,$gen,$c['committed_day']);
+                require_once __DIR__.'/NationalFiscalWorldStore.php';
+                NationalFiscalWorldStore::claimScore($this->db,$world,$country,$gen,$c['committed_day']);
                 $this->query('UPDATE wp_universes SET next_game_day=DATE_ADD(?,INTERVAL 1 DAY),next_tick_epoch=UNIX_TIMESTAMP()+tick_seconds WHERE world_id=? AND next_tick_epoch IS NULL',[$c['committed_day'],$world]);
                 $spare=$this->ensureSpare();
             }
@@ -450,8 +452,9 @@ final class UniverseLobby
           SELECT * FROM ranked ORDER BY player_rank,account_id LIMIT 50 OFFSET ".$offset,$no===null?[]:[$no])->fetchAll(\PDO::FETCH_ASSOC);
         $out=[];foreach($rows as $r)$out[]=['rank'=>(int)$r['player_rank'],'player'=>'joueur-'.substr(hash('sha256','wp102-universe/'.$r['account_id']),0,20),
             'is_you'=>$r['account_id']===$s->id,'universe_no'=>(int)$r['universe_no'],'country'=>$r['country_code'],'control_days'=>(int)$r['control_days'],'score'=>null];
+        require_once __DIR__.'/ForeignUniverseScore.php';
         return ['scope'=>$no===null?'global':'universe','universe_no'=>$no,'page'=>$page,'rows'=>$out,
             'ranking_basis'=>'best_single_control_period_days','official_ranking_eligible'=>false,'composite_score_available'=>false,
-            'pilot_score_cohorts'=>UniverseScore::cohorts($this->db,$no)];
+            'pilot_score_cohorts'=>UniverseScore::cohorts($this->db,$no),'foreign_score_cohorts'=>ForeignUniverseScore::cohorts($this->db,$no)];
     }
 }

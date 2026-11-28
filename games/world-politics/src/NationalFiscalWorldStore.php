@@ -69,6 +69,20 @@ final class NationalFiscalWorldStore
             ||array_keys($c['countries'])!==array_keys($s['countries']))throw new \DomainException('Fiscal world checkpoint mismatch');
         return ['config'=>$c,'state'=>$s,'config_sha'=>$r['config_sha'],'state_sha'=>$r['state_sha']];
     }
+    public static function claimScore(\PDO $db,string $world,string $country,int $generation,string $day):void{
+        if($country==='FR')return;
+        require_once __DIR__.'/ForeignUniverseScore.php';
+        $r=self::load($db,$world,$day);if($r===null)return;
+        if($country==='DE'){
+            $raw=self::query($db,"SELECT state_json,state_sha FROM wp_institutional_states WHERE world_id=? AND country_code='DE'",[$world])->fetch(\PDO::FETCH_ASSOC);
+            if($raw===false)throw new \DomainException('Missing German score institution source');
+            require_once __DIR__.'/InstitutionalSimulation.php';
+            $i=InstitutionalSimulation::restore(json_decode($raw['state_json'],true,64,JSON_THROW_ON_ERROR));
+            if(!hash_equals($raw['state_sha'],$i->hash())||$i->snapshot()['day']!==$day)throw new \DomainException('German score institution source');
+            $r['institutional_budget_model']=$i->snapshot()['german_federal_budget']['version']??null;
+        }
+        ForeignUniverseScore::claim($db,$world,$country,$generation,$day,$r);
+    }
     /** Called within final coordinator transaction. Publication or rollback
      * includes fiscal stocks; a failed day cannot consume credit twice. */
     public static function advance(\PDO $db,string $world,string $previous,string $target,?array $economic=null):void{
@@ -124,6 +138,10 @@ final class NationalFiscalWorldStore
         $q=self::query($db,'UPDATE wp_national_fiscal_worlds SET committed_day=?,state_json=?,state_sha=? WHERE world_id=? AND committed_day=? AND state_sha=?',
             [$target,self::json($s),self::hash($s),$world,$previous,$r['state_sha']]);
         if($q->rowCount()!==1)throw new \DomainException('Fiscal publication conflict');
+        if($r['config']['version']===self::VERSION){
+            require_once __DIR__.'/ForeignUniverseScore.php';
+            ForeignUniverseScore::publish($db,$world,$previous,$target,$s['households'],self::hash($s));
+        }
     }
     public static function scheduleBudget(\PDO $db,string $world,string $day,string $country,int $generation,array $body,string $key):?array{
         require_once __DIR__.'/NationalBudgetCommands.php';

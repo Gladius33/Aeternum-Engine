@@ -20,6 +20,6 @@ final class PlayableScope{
         return ['version'=>'wp130-playable-scope-v1','countries'=>$countries,
             'fictional_objectives'=>CareerProgrammeAutonomy::fictionalOptions(CareerProgrammeAutonomy::fictionalObjectives()),
             'official_eligible'=>false,'international_career_pool'=>false,'international_executive_slot_pool'=>true,'international_executive_slot_count'=>count(UniverseLobby::DIPLOMATIC_COUNTRIES),'economic_calibration'=>'experimental_uncalibrated',
-            'public_release_qualified'=>false];
+            'foreign_experimental_score'=>'country_specific_cohorts_new_claims_only','public_release_qualified'=>false];
     }
 }

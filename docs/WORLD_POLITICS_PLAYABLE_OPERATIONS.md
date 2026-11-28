@@ -11,3 +11,6 @@ International mode uses the existing managed universe scheduler (`bin/tick-unive
 
 
 Apply migration 047 before creating v4 fiscal worlds on an existing database. `WP_EXPERIMENTAL_BUDGET_COMMANDS=YES` enables submission of explicitly fictional foreign budget scenarios only. Default is disabled; disabling submissions does not cancel already scheduled 365-day commitments. Preserve the new table in backups. Do not advertise this as country-specific legal enactment or a ranked feature.
+
+
+Migration 048 is required before updating existing managed deployments. Back up and restore the foreign-period score table together with the control periods and fiscal checkpoints; existing active foreign periods are intentionally not assigned a retroactive baseline. Foreign scores are experimental, isolated by country/model cohort, and must not be advertised as a unified competitive ranking. Browser acceptance must include both global and universe cohort views, missing data and frozen former-control periods.

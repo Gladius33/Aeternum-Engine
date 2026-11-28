@@ -91,6 +91,34 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /universe-rankings/global/foreign-score/{cohort}:
+    get:
+      summary: Experimental global ranking in one compatible foreign country cohort
+      parameters:
+        - in: path
+          name: cohort
+          required: true
+          schema: {type: string, pattern: '^[a-f0-9]{64}$'}
+      responses:
+        '200': {description: Best control period per player, experimental purchasing-power proxy and tenure}
+        '401': {description: Authentication required}
+        '422': {description: Invalid cohort}
+  /universes/{universeNo}/rankings/foreign-score/{cohort}:
+    get:
+      summary: Experimental foreign economic ranking in one universe and cohort
+      parameters:
+        - in: path
+          name: universeNo
+          required: true
+          schema: {type: integer, minimum: 1}
+        - in: path
+          name: cohort
+          required: true
+          schema: {type: string, pattern: '^[a-f0-9]{64}$'}
+      responses:
+        '200': {description: Best control period per player within one universe}
+        '401': {description: Authentication required}
+        '422': {description: Invalid cohort}
   /universes/{universeNo}/german-budget-draft:
     post:
       summary: Current German executive files a federal supplementary bill without certifying or enacting it

@@ -304,6 +304,29 @@ async function internationalDashboard(){
  for(const p of d.trade_effects)line($('international-trade'),(actorLabels.get(p.from)||p.from)+' → '+(actorLabels.get(p.to)||p.to),p.central_usd===null?'Projection non chiffrable (référence absente)':fmt.format(p.central_usd)+' USD · réduction annuelle hypothétique');
  if(!d.trade_effect_count)line($('international-trade'),'Effets commerciaux','Aucune projection effective concernant cet État');
  for(const c of d.countries)line($('international-roster'),countryLabel(c.country),(c.is_you?'Vous':c.controller)+' · '+(c.national_institution_clock?'Institutions suivies':'Diplomatie seulement'));
- try{const ranking=await request('/universes/'+d.universe_no+'/rankings');for(const p of ranking.rows)line($('international-ranking'),p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country),p.control_days+' jours');}catch(e){line($('international-ranking'),'Classement',e.message);}
+ try{
+  const panel=$('international-ranking');
+  const ranking=await request('/universes/'+d.universe_no+'/rankings');
+  line(panel,'Classement général','Durée de contrôle uniquement ; scores économiques séparés.');
+  for(const p of ranking.rows)line(panel,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country),p.control_days+' jours');
+  const global=await request('/universe-rankings/global');
+  const cohorts=[...(global.pilot_score_cohorts||[]).map(c=>({...c,kind:'score'})),...(global.foreign_score_cohorts||[]).map(c=>({...c,kind:'foreign-score'}))];
+  if(cohorts.length){
+   const chooser=select(panel,'Cohorte économique expérimentale',cohorts.map(c=>[c.kind+'/'+c.cohort_sha,countryLabel(c.country)+' · '+c.cohort_sha.slice(0,8)]));
+   const own=cohorts.find(c=>c.country===d.country);if(own)chooser.value=own.kind+'/'+own.cohort_sha;
+   const results=el('div');results.setAttribute('aria-live','polite');
+   const display=async(globalScope)=>{
+    const route=globalScope?'/universe-rankings/global/':'/universes/'+d.universe_no+'/rankings/';
+    const r=await request(route+chooser.value);clear(results);
+    line(results,'Périmètre',globalScope?'Tous les univers compatibles':'Cet univers');
+    for(const p of r.rows)line(results,p.rank+' · '+(p.is_you?'Vous':p.player),fmt.format(p.score)+' points · '+p.control_days+' jours · '+(p.gain_bps/100).toFixed(2)+' %');
+    if(!r.rows.length)line(results,'Résultat','Aucun score compatible.');
+   };
+   button(panel,'Score de cet univers',()=>display(false));button(panel,'Score global de la cohorte',()=>display(true));panel.append(results);
+  }
+  const globalDuration=el('div');
+  button(panel,'Classement global par durée',async()=>{clear(globalDuration);for(const p of global.rows)line(globalDuration,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country),p.control_days+' jours');});
+  panel.append(globalDuration);
+ }catch(e){line($('international-ranking'),'Classement',e.message);}
  say('Publication internationale au '+d.day+'.');
 }
