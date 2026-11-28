@@ -65,7 +65,7 @@ final class CareerLegislativePrincipal implements InstitutionalActorAuthorizer{
 final class CareerEconomicWorld
 {
     private static function json(array $x):string{return json_encode($x,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);}
-    public static function seed(\PDO $db,string $world,string $day,bool $expandedProgramme=false,bool $humanBallots=false,bool $careerDiplomacy=false):void{
+    public static function seed(\PDO $db,string $world,string $day,bool $expandedProgramme=false,bool $humanBallots=false,bool $careerDiplomacy=false,bool $expandedFinance=false):void{
         CareerInstitutionLedger::check($db->inTransaction()&&$day===CareerScoreContract::START,'economic bootstrap requires opening transaction');
         $put=static function(string $sql,array $params)use($db):void{$q=$db->prepare($sql);$q->execute($params);};
         $bundle=GlobalReferenceBundle::published();$sha=(new PdoGlobalReferenceBundles($db))->install($bundle);
@@ -100,7 +100,7 @@ final class CareerEconomicWorld
         }
         foreach(['finance_autonomy','daily_legal_enabled','trade_feedback_enabled','eu_trade_enabled','eu_trade_v2','eu_trade_v3','eu_trade_v4'] as $flag)$c[$flag]=false;
         if($expandedProgramme)$c['daily_legal_enabled']=true;
-        if($careerDiplomacy){$c['trade_feedback_enabled']=true;$c['catalog']+=FinanceBudget::seriesPolicies()+FinanceBudget::correctivePolicies();}
+        if($careerDiplomacy){$c['trade_feedback_enabled']=true;$c['catalog']+=($expandedFinance?FinanceBudget::expandedPolicies():FinanceBudget::seriesPolicies())+FinanceBudget::correctivePolicies();}
         $dom=PdoDomesticPolicyStore::build($world,$c);
         $put('INSERT INTO wp_domestic_states(world_id,assumptions_json,assumptions_sha,state_json,state_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($c),$dom->assumptionsHash(),self::json($dom->snapshot()),$dom->hash()]);
         $put("UPDATE wp_alpha_worlds SET reference_bundle_sha=? WHERE world_id=? AND scenario='wp-career-v1'",[$sha,$world]);

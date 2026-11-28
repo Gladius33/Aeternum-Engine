@@ -103,4 +103,42 @@ for($year=2028;$year<=2032;$year++){
 }
 ck134(count(F::view($long,'2032-01-01')['bills'])===5,'Five distinct annual budget records');
 echo "PASS France V2 continuity, support and five-year finance procedure ($published published)\n";
+$s=L::initial('world-fr-v3-test','FR','career','2027-05-14');$s['cabinet_autonomy']=L::CABINET_V6;
+P::enable($s,event134($s,'2027-05-14','career-constitutional-clerk',['version'=>P::FINANCE_VERSION],'fr_v1_enable'));
+foreach(['careers','active','mandates'] as $k)$s[$k]=$original[$k];
+$s['active']['minister-health']='m-health';$s['careers']['health']=['account'=>'acct-health'];
+$s['mandates']['m-health']=['id'=>'m-health','office'=>'minister-health','career'=>'health','generation'=>1,'start'=>'2027-05-14','expires'=>'2032-05-14','end'=>null,'interim'=>false,'powers'=>['ministry.health.propose']];
+$act($s,'2027-06-17','pm','offer_coalition','deputy-1|budget');
+$offer=P::view($s,'2027-06-17')['coalition']['offers'][0];
+try{$act($s,'2027-06-18','pm','accept_coalition',$offer['id']);throw new RuntimeException('PM impersonated deputy');}catch(DomainException $expected){}
+$act($s,'2027-06-18','dep','accept_coalition',$offer['id']);
+ck134(P::view($s,'2027-06-18')['coalition']['offers'][0]['status']==='accepted'&&P::supportView($s,'2027-06-18')['counts']['support']===1,'Bilateral support agreement');
+$act($s,'2027-06-19','dep','declare_support','oppose');
+ck134(P::view($s,'2027-06-19')['coalition']['offers'][0]['status']==='withdrawn','Independent deputy can withdraw support');
+$act($s,'2027-06-20','pm','offer_coalition','deputy-1|employment');
+$offer=P::view($s,'2027-07-05')['coalition']['offers'][0];
+ck134($offer['status']==='expired','Offer expiry');
+try{$act($s,'2027-07-05','dep','accept_coalition',$offer['id']);throw new RuntimeException('Expired agreement accepted');}catch(DomainException $expected){}
+$day='2027-10-01';$options=F::view($s,$day);
+ck134(count($options['options'])===5&&count($options['social_options'])===4,'Distinct annual and social catalogues');
+try{$act($s,$day,'pm','file_budget','social-budget-2028-health-increase');throw new RuntimeException('Social bill accepted via state route');}catch(DomainException $expected){}
+$act($s,$day,'pm','file_budget','budget-2028-revenue-increase');
+$act($s,$day,'pm','file_social_budget','social-budget-2028-health-increase');
+$law=F::law($s);$bills=array_column($law['bills'],null,'policy_id');
+ck134($bills['budget-2028-revenue-increase']['parliament_deadline']==='2027-12-10'&&$bills['social-budget-2028-health-increase']['assembly_deadline']==='2027-10-21'&&$bills['social-budget-2028-health-increase']['parliament_deadline']==='2027-11-20','Distinct 40/70 and 20/50 legal clocks');
+$act($s,'2027-10-02','dep','vote_social_budget','yes');
+for($i=1;$i<=60;$i++){
+    $date=P::shift($day,$i);for($j=0;$j<3&&P::due($s,$date)!==null;$j++)$auto($s,$date);
+}
+$law=F::law($s);$view=F::view($s,'2027-12-01');
+ck134($view['flow']===null&&$view['social_flow']===null&&count($law['bills'])===2,'Parallel finance proceedings both settle');
+foreach($law['bills'] as $bill)ck134(in_array($bill['status'],['published','rejected'],true)&&($bill['status']!=='published'||$bill['effective_on']==='2028-01-01'),'No premature fiscal effect');
+require_once __DIR__.'/../games/world-politics/src/DailyLegalActivation.php';
+foreach($law['bills'] as $bill){
+    $policy=$bill['policy_id'];$match=\Aeternum\WorldPolitics\DailyLegalActivation::candidates(['finance'=>$law],$policy,'2028-01-01','2027-12-31');
+    ck134(count($match)===($bill['status']==='published'?1:0),'Exact-date legal activation '.$policy);
+    ck134(\Aeternum\WorldPolitics\DailyLegalActivation::candidates(['finance'=>$law],$policy,'2028-01-02','2027-12-31')===[],'Wrong effective date denied');
+}
+ck134(count(\Aeternum\WorldPolitics\FinanceBudget::expandedPolicies())===180,'Full bounded annual catalogue through 2047');
+echo "PASS French V3 social finance and revenue options\n";
 echo "PASS French V1 dissolution, censure, ordinary 49.3, constitutional initiative, finance procedure\n";

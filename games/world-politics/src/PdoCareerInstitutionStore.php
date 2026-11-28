@@ -169,10 +169,10 @@ final class PdoCareerInstitutionStore
                 CareerInstitutionLedger::check(hash_equals($row['state_sha'],$sim->hash())&&$sim->snapshot()['day']===$clock['committed_day']&&is_string($p['value']),'Institutional source mismatch');
                 $p['bill_source']=$sim->snapshot()['legislation']['bills'][$p['value']]??null;
             }
-            if($p['kind']==='file_budget'){
+            if(in_array($p['kind'],['file_budget','file_social_budget'],true)){
                 require_once __DIR__.'/FrenchCareerFinance.php';require_once __DIR__.'/CareerEconomicWorld.php';
                 CareerInstitutionLedger::check(isset($s['fr_v1'])&&CareerInstitutionLedger::allows($s,$a,$p['mandate'],$p['generation'],'government.coordinate',$clock['committed_day'])&&is_string($p['value']),'Finance initiative denied');
-                $option=FrenchCareerFinance::option($s,$clock['committed_day'],$p['value']);
+                $option=FrenchCareerFinance::option($s,$clock['committed_day'],$p['value'],$p['kind']==='file_social_budget');
                 $dom=new PdoDomesticPolicyStore($this->db,new CareerEconomicProposalPrincipal($this->db,$world,$p['mandate']));
                 $current=$dom->read($world);
                 $dom->proposeInCareerTransaction($world,['policy_id'=>$option['id'],'effective_day'=>$option['effective_on']],'finance-'.substr(hash('sha256',$key),0,40),$current['etag']);
@@ -681,17 +681,17 @@ final class PdoCareerInstitutionStore
         WorldMutationFence::seed($this->db,$world);
         $s=CareerInstitutionLedger::initial($world,'FR','career',$day);$j=CareerInstitutionLedger::json($s);
         $this->query('INSERT INTO wp_career_ledgers(world_id,initial_json,state_json,state_sha) VALUES(?,?,?,?)',[$world,$j,$j,CareerInstitutionLedger::digest($s)]);
-        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true);
+        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true,true);
         $this->seedAutonomousLocked($world,['committed_day'=>$day,'revision'=>0],$secret);
         $this->seedFrenchSupplementLocked($world,['committed_day'=>$day,'revision'=>0],true);
         require_once __DIR__.'/FrenchCareerProcedures.php';
-        $enable=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'fr-v1-procedures-opening','actor'=>'career-constitutional-clerk','operation'=>'fr_v1_enable','payload'=>['version'=>FrenchCareerProcedures::CONTINUITY_VERSION]];
+        $enable=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'fr-v1-procedures-opening','actor'=>'career-constitutional-clerk','operation'=>'fr_v1_enable','payload'=>['version'=>FrenchCareerProcedures::FINANCE_VERSION]];
         $enable['evidence_sha']=FrenchCareerProcedures::digest($enable);$this->applyLocked($enable,$this->evidence->sign($enable));
         $e=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'participation-opening-v1','actor'=>'career-participation-clerk','operation'=>'participation_enable','payload'=>['version'=>CareerParticipation::VERSION]];
         $e['evidence_sha']=CareerParticipation::digest($e);$this->applyLocked($e,$this->evidence->sign($e));
         $this->query('INSERT INTO wp_career_public_worlds(world_id) VALUES(?)',[$world]);
         $no=(int)$this->db->lastInsertId();
-        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|'.FrenchCareerProcedures::CONTINUITY_VERSION.'|aid-trade-v1');
+        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|'.FrenchCareerProcedures::FINANCE_VERSION.'|aid-trade-v1');
         return ['world_id'=>$world,'universe_no'=>$no];
     }
     private static function seasonEnd():string{

@@ -28,6 +28,7 @@ with sync_playwright() as p:
         expect(page.locator("#dashboard")).to_be_visible()
         expect(page.locator("#status")).to_contain_text("État publié")
         expect(page.locator("#french-procedures")).to_contain_text("Prochaine élection")
+        expect(page.locator("#french-procedures")).to_contain_text("Financement de la Sécurité sociale")
         expect(page.locator("#career-diplomacy")).to_contain_text("partenaires étrangers")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     assert pages[0].locator("#world-title").inner_text().split(" · ")[0]==pages[1].locator("#world-title").inner_text().split(" · ")[0]

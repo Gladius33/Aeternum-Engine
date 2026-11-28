@@ -151,6 +151,17 @@ function renderFrenchProcedures(c,i,own,path,euros){
   line(panel,'Déclarations de soutien parlementaire',support.counts.support+' soutien(s) · '+support.counts.oppose+' opposition(s) · déclarations non contraignantes, sans extrapolation aux sièges non représentés.');
   if(dep&&c.institution.assembly==='active'){const sp=select(panel,'Position à l’égard du gouvernement',[['support','Soutien'],['oppose','Opposition'],['withdraw','Retirer la position']]);button(panel,'Déclarer la position',()=>act(dep,'declare_support',sp.value));}
  }
+ const coalition=v.coalition;
+ if(coalition?.pm_mandate){
+  const priorities={'budget':'Budget','public-services':'Services publics','employment':'Emploi','institutional-reform':'Réforme institutionnelle'};
+  if(pm&&coalition.targets.length){const target=select(panel,'Député à consulter',coalition.targets.map(x=>[x.office,officeName(x.office)]));const priority=select(panel,'Priorité négociée',coalition.priorities.map(x=>[x,priorities[x]]));button(panel,'Proposer un accord de soutien',()=>act(pm,'offer_coalition',target.value+'|'+priority.value));}
+  for(const o of coalition.offers){
+   line(panel,'Accord '+officeName(o.office),(priorities[o.priority]||o.priority)+' · '+o.status);
+   if(dep&&o.deputy===dep.id&&o.status==='pending'){button(panel,'Accepter l’accord',()=>act(dep,'accept_coalition',o.id));button(panel,'Refuser l’accord',()=>act(dep,'decline_coalition',o.id));}
+   const party=pm?.id===o.pm?pm:dep?.id===o.deputy?dep:null;
+   if(party&&['pending','accepted'].includes(o.status))button(panel,'Retirer l’accord',()=>act(party,'withdraw_coalition',o.id));
+  }
+ }
  const confidence=v.confidence;
  if(confidence)line(panel,'Confiance (49.1)',confidence.status+' · '+confidence.resolve_on);
  if(own('government.request_confidence')&&v.session&&c.institution.assembly==='active'&&!v.pending_motion&&confidence?.status!=='pending')button(panel,'Poser la question de confiance',()=>act(own('government.request_confidence'),'request_confidence'));
@@ -186,7 +197,14 @@ function renderFrenchProcedures(c,i,own,path,euros){
  const finance=v.finance;
  if(finance){
   line(panel,'Budget annuel','Catalogue limité de variations de crédits, scénario non calibré. Le budget hérité reste le socle en l’absence de loi.');
-  if(pm&&finance.options.length){const b=select(panel,'Projet de loi de finances',finance.options.map(x=>[x.id,x.id+' · '+euros.format(x.daily_expense_delta_minor*x.duration_days/100)]));button(panel,'Déposer le projet de budget',()=>act(pm,'file_budget',b.value));}
+  if(pm&&finance.options.length){const b=select(panel,'Projet de loi de finances',finance.options.map(x=>[x.id,x.id+' · recettes '+euros.format(x.daily_revenue_delta_minor*x.duration_days/100)+' · dépenses '+euros.format(x.daily_expense_delta_minor*x.duration_days/100)]));button(panel,'Déposer le projet de budget',()=>act(pm,'file_budget',b.value));}
+  if(finance.social_finance_enabled){
+   line(panel,'Financement de la Sécurité sociale','Projets séparés, hypothèses de recettes et dépenses consolidées, non assimilées à un barème individuel.');
+   if(pm&&finance.social_options.length){const b=select(panel,'Projet de LFSS',finance.social_options.map(x=>[x.id,x.id+' · recettes '+euros.format(x.daily_revenue_delta_minor*x.duration_days/100)+' · dépenses '+euros.format(x.daily_expense_delta_minor*x.duration_days/100)]));button(panel,'Déposer le projet de LFSS',()=>act(pm,'file_social_budget',b.value));}
+   const sf=finance.social_flow,sm=sf?.stage==='senate'?sen:['assembly','final'].includes(sf?.stage)?dep:null;
+   if(sf)line(panel,'Étape LFSS',sf.stage+' · '+sf.next_on);
+   if(sm&&!Object.hasOwn(sf.votes[sf.stage]||{},sm.id)){const sv=select(panel,'Vote LFSS',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter la LFSS',()=>act(sm,'vote_social_budget',sv.value));}
+  }
   for(const b of finance.bills)line(panel,b.policy_id,b.status+' · '+(b.effective_on||'Non applicable'));
   const flow=finance.flow, m=flow?.stage==='senate'?sen:['assembly','final'].includes(flow?.stage)?dep:null;
   if(flow)line(panel,'Étape budgétaire',flow.stage+' · '+flow.next_on);

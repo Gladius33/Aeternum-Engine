@@ -112,7 +112,7 @@ paths:
               additionalProperties: false
               required: [kind, mandate, generation, value]
               properties:
-                kind: {type: string, enum: [request_dissolution, confirm_dissolution, cancel_dissolution, engage_49_3, file_censure, vote_censure, request_revision, approve_revision, choose_referendum, choose_congress, vote_congress, vote_revision, request_confidence, vote_confidence, present_resignation, declare_support, file_budget, vote_budget]}
+                kind: {type: string, enum: [request_dissolution, confirm_dissolution, cancel_dissolution, engage_49_3, file_censure, vote_censure, request_revision, approve_revision, choose_referendum, choose_congress, vote_congress, vote_revision, request_confidence, vote_confidence, present_resignation, declare_support, offer_coalition, accept_coalition, decline_coalition, withdraw_coalition, file_budget, vote_budget, file_social_budget, vote_social_budget]}
                 mandate: {type: string}
                 generation: {type: integer, minimum: 1}
                 value: {type: [string, 'null']}

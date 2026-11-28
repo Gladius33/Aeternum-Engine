@@ -13,6 +13,33 @@ final class FinanceBudget
     public const SERIES='wp81-finance-series-v1';
     public const CORRECTIVE='wp99-corrective-budget-v1';
     public const LAST_YEAR=2047;
+    public const SOCIAL='fr-social-finance-v1';
+    public static function isSocial(string $id):bool{return preg_match('/^social-budget-20[0-9]{2}-(health-increase|health-reduce|contributions-increase|contributions-reduce)$/D',$id)===1;}
+    /** Bounded annual scenario changes, not observed rates or voted amounts. */
+    public static function extendedCatalog(int $year):array{
+        $base=self::catalog($year);if($year<2028)return $base;
+        $delta=intdiv(200000000000,self::days($year));
+        return $base+[
+            'budget-'.$year.'-revenue-increase'=>['revenue_delta'=>$delta,'expense_delta'=>0,'ministries'=>[]],
+            'budget-'.$year.'-revenue-reduce'=>['revenue_delta'=>-$delta,'expense_delta'=>0,'ministries'=>[]],
+        ];
+    }
+    public static function socialCatalog(int $year):array{
+        if($year<2028||$year>self::LAST_YEAR)throw new \DomainException('Unsupported social budget year');
+        $d=intdiv(100000000000,self::days($year));
+        return [
+            'social-budget-'.$year.'-health-increase'=>['revenue_delta'=>0,'expense_delta'=>$d,'ministries'=>['health'=>$d]],
+            'social-budget-'.$year.'-health-reduce'=>['revenue_delta'=>0,'expense_delta'=>-$d,'ministries'=>['health'=>-$d]],
+            'social-budget-'.$year.'-contributions-increase'=>['revenue_delta'=>$d,'expense_delta'=>0,'ministries'=>[]],
+            'social-budget-'.$year.'-contributions-reduce'=>['revenue_delta'=>-$d,'expense_delta'=>0,'ministries'=>[]],
+        ];
+    }
+    public static function expandedPolicies():array{
+        $out=[];
+        for($y=2028;$y<=self::LAST_YEAR;$y++)foreach(self::extendedCatalog($y)+self::socialCatalog($y) as $id=>$a)
+            $out[$id]=['revenue_delta'=>$a['revenue_delta'],'expense_delta'=>$a['expense_delta'],'pressure_delta'=>['workers'=>0,'retired'=>0],'duration_days'=>self::days($y)];
+        return $out;
+    }
     public static function isCorrective(string $id):bool{return preg_match('/^corrective-20[0-9]{2}-health-(increase|reduce)$/D',$id)===1;}
     public static function correctiveCatalog(int $year):array
     {
@@ -76,26 +103,26 @@ final class FinanceBudget
     }
     public static function digest(string $policy,int $year=2027):string
     {
-        $a=(self::isCorrective($policy)?self::correctiveCatalog($year):self::catalog($year))[$policy]??throw new \DomainException('Unknown finance policy');
+        $a=(self::isSocial($policy)?self::socialCatalog($year):(self::isCorrective($policy)?self::correctiveCatalog($year):self::extendedCatalog($year)))[$policy]??throw new \DomainException('Unknown finance policy');
         return hash('sha256',json_encode(['year'=>$year,'policy'=>$policy,'appropriations'=>$a],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
     }
     public static function apply(array $s,array $cab,array $e):array
     {
         $d=$e['data'];$day=$e['day'];$id=$e['evidence_id'];$kind=$e['kind'];
         if(($s['version']??null)===self::SERIES)return self::applySeries($s,$cab,$e);
-        $year=$s['year'];$corrective=$s['version']===self::CORRECTIVE;
+        $year=$s['year'];$corrective=$s['version']===self::CORRECTIVE;$social=$s['version']===self::SOCIAL;
         $cutoff=sprintf($corrective?'%04d-10-01':'%04d-01-01',$year);
-        if(!$corrective&&$s['version']!==self::initial($year)['version'])throw new \DomainException('Invalid finance year pin');
+        if(!$corrective&&!$social&&$s['version']!==self::initial($year)['version'])throw new \DomainException('Invalid finance year pin');
         if(!is_array($d))throw new \InvalidArgumentException('Invalid finance evidence');
         if($kind==='finance_file'){
             self::fields($d,['policy_id','prime_minister','finance_minister','government_project_certified']);
             FrenchCabinet::requirePrimeMinister($cab,$d['prime_minister']);
-            if(!isset((($corrective?self::correctiveCatalog($year):self::catalog($year)))[$d['policy_id']])||$d['finance_minister']===null||$d['finance_minister']!==$cab['ministers']['economy']
+            if(!isset(($social?self::socialCatalog($year):($corrective?self::correctiveCatalog($year):(($s['expanded_enabled']??false)?self::extendedCatalog($year):self::catalog($year))))[$d['policy_id']])||$d['finance_minister']===null||$d['finance_minister']!==$cab['ministers']['economy']
                 ||$d['government_project_certified']!==true||$day>=$cutoff||($corrective?$day<$year.'-01-01':($year>=2028&&$day<sprintf('%04d-01-01',$year-1)))||count($s['bills'])>=20)
                 throw new \DomainException('Invalid finance initiative');
             foreach($s['bills'] as $b)if(!in_array($b['status'],['rejected'],true))throw new \DomainException('One active annual finance bill');
             $b=['id'=>$id,'policy_id'=>$d['policy_id'],'text_sha'=>self::digest($d['policy_id'],$year),'filed_on'=>$day,
-                'assembly_deadline'=>self::plus($day,40),'parliament_deadline'=>self::plus($day,70),'senate_deadline'=>null,
+                'assembly_deadline'=>self::plus($day,$social?20:40),'parliament_deadline'=>self::plus($day,$social?50:70),'senate_deadline'=>null,
                 'status'=>'assembly_pending','assembly_vote'=>null,'senate_vote'=>null,'transferred_on'=>null,
                 'final_on'=>null,'final_route'=>null,'review'=>'none','promulgated_on'=>null,'published_on'=>null,'effective_on'=>null];
         }else{
@@ -156,7 +183,7 @@ final class FinanceBudget
     }
     private static function policyYear(string $policy):int
     {
-        if(!preg_match('/^budget-(20[0-9]{2})-defense-(reduce|maintain|increase)$/D',$policy,$m))throw new \DomainException('Unknown annual policy');
+        if(!preg_match('/^budget-(20[0-9]{2})-(?:defense-(?:reduce|maintain|increase)|revenue-(?:increase|reduce))$/D',$policy,$m))throw new \DomainException('Unknown annual policy');
         $y=(int)$m[1];if($y<2028||$y>self::LAST_YEAR)throw new \DomainException('Budget outside campaign horizon');return $y;
     }
     private static function applySeries(array $s,array $cab,array $e):array
@@ -167,13 +194,17 @@ final class FinanceBudget
         if($file&&isset($s['bills'][$e['evidence_id']]))throw new \DomainException('Duplicate budget identifier');
         $policy=$file?($d['policy_id']??null):($s['bills'][$d['bill_id']??'']['policy_id']??null);
         if(!is_string($policy))throw new \DomainException('Unknown budget series bill');
-        if(self::isCorrective($policy)){
+        if(self::isSocial($policy)){
+            if(($s['expanded_enabled']??false)!==true)throw new \DomainException('Social finance edition not enabled');
+            $y=(int)substr($policy,14,4);
+            $single=['version'=>self::SOCIAL,'year'=>$y,'bills'=>array_filter($s['bills'],fn($b)=>str_starts_with($b['policy_id'],'social-budget-'.$y.'-'))];
+        }elseif(self::isCorrective($policy)){
             $y=(int)substr($policy,11,4);
             if(!isset(self::correctiveCatalog($y)[$policy])||!self::eligibleCorrective($s,$y))throw new \DomainException('Corrective budget not enabled or annual law missing');
             $single=['version'=>self::CORRECTIVE,'year'=>$y,'bills'=>array_filter($s['bills'],fn($b)=>str_starts_with($b['policy_id'],'corrective-'.$y.'-'))];
         }else{
             $y=self::policyYear($policy);
-            $single=self::initial($y);$single['bills']=array_filter($s['bills'],fn($b)=>!self::isCorrective($b['policy_id'])&&self::policyYear($b['policy_id'])===$y);
+            $single=self::initial($y);if(($s['expanded_enabled']??false)===true)$single['expanded_enabled']=true;$single['bills']=array_filter($s['bills'],fn($b)=>!self::isCorrective($b['policy_id'])&&!self::isSocial($b['policy_id'])&&self::policyYear($b['policy_id'])===$y);
         }
         [$next,$result]=self::apply($single,$cab,$e);
         foreach($next['bills'] as $id=>$bill)$s['bills'][$id]=$bill;
@@ -186,7 +217,7 @@ final class FinanceBudget
         if($s['version']!==self::SERIES)return [];
         $out=[];
         for($y=2028;$y<=min(self::LAST_YEAR,(int)substr($dom['day'],0,4));$y++){
-            $matching=array_filter($bills,fn($b)=>!self::isCorrective($b['policy_id'])&&self::policyYear($b['policy_id'])===$y&&$b['status']==='published'&&$b['implementation_authorized']);
+            $matching=array_filter($bills,fn($b)=>!self::isCorrective($b['policy_id'])&&!self::isSocial($b['policy_id'])&&self::policyYear($b['policy_id'])===$y&&$b['status']==='published'&&$b['implementation_authorized']);
             $out[$y]=['year'=>$y,'published_and_authorized'=>count($matching)===1,'continuity_review_required'=>count($matching)!==1];
         }
         return $out;

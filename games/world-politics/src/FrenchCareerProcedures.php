@@ -13,6 +13,7 @@ final class FrenchCareerProcedures
 {
     public const VERSION='fr-career-procedures-v1';
     public const CONTINUITY_VERSION='fr-career-procedures-v2';
+    public const FINANCE_VERSION='fr-career-procedures-v3';
     public const TEMPLATES=['remove-presidential-term-limit','presidential-seven-year-referendum'];
     private static function check(bool $ok,string $why):void{CareerInstitutionLedger::check($ok,$why);}
     public static function shift(string $day,int $n):string{return (new \DateTimeImmutable($day))->modify(($n>=0?'+':'').$n.' days')->format('Y-m-d');}
@@ -22,12 +23,12 @@ final class FrenchCareerProcedures
     public static function enable(array &$s,array $e):void{
         CareerInstitutionLedger::fields($e['payload'],['version']);
         self::check($s['country']==='FR'&&$s['mode']==='career'&&!isset($s['fr_v1'])&&$s['active']===[]&&$e['day']===CareerScoreContract::START
-            &&$e['actor']==='career-constitutional-clerk'&&in_array($e['payload']['version'],[self::VERSION,self::CONTINUITY_VERSION],true)&&$e['evidence_sha']===self::digest($e),'French procedure pin');
+            &&$e['actor']==='career-constitutional-clerk'&&in_array($e['payload']['version'],[self::VERSION,self::CONTINUITY_VERSION,self::FINANCE_VERSION],true)&&$e['evidence_sha']===self::digest($e),'French procedure pin');
         $s['fr_v1']=['version'=>$e['payload']['version'],'next_assembly'=>'2029-06-10','early_election'=>null,'last_early_election'=>'2024-07-07',
-            'dissolution'=>null,'pending_motion'=>null,'motions'=>[],'engaged_sessions'=>[],'finance_json'=>FrenchCareerFinance::initial(),
+            'dissolution'=>null,'pending_motion'=>null,'motions'=>[],'engaged_sessions'=>[],'finance_json'=>FrenchCareerFinance::initial($e['payload']['version']===self::FINANCE_VERSION),
             'revision_json'=>self::encode((new ConstitutionalRevision($s['world'],$e['day']))->snapshot()),'revision'=>null];
     }
-    public static function continuityEnabled(array $s):bool{return ($s['fr_v1']['version']??null)===self::CONTINUITY_VERSION;}
+    public static function continuityEnabled(array $s):bool{return in_array($s['fr_v1']['version']??null,[self::CONTINUITY_VERSION,self::FINANCE_VERSION],true);}
     /** Outgoing cabinet is retained as a documentary caretaker record, not as
      * an active mandate or authority to introduce new policies. */
     public static function beginCaretaker(array &$s,array $outgoing,string $day,string $reason):void{
@@ -52,6 +53,21 @@ final class FrenchCareerProcedures
             $counts[$e['position']]++;$entries[$mid]=$e['position'];
         }
         return ['pm_mandate'=>$pm,'positions'=>$entries,'counts'=>$counts,'binding_vote'=>false,'unrepresented_seats_inferred'=>false];
+    }
+    private const AGREEMENT_PRIORITIES=['budget','public-services','employment','institutional-reform'];
+    private static function coalitionView(array $s,string $day):?array{
+        if(($s['fr_v1']['version']??null)!==self::FINANCE_VERSION)return null;
+        $pm=$s['active']['prime-minister']??null;$targets=[];$offers=[];
+        foreach($s['active'] as $o=>$mid){
+            if(!str_starts_with($o,'deputy-')||$s['mandates'][$mid]['expires']<=$day)continue;
+            $targets[]=['office'=>$o,'mandate'=>$mid];
+            $offer=$s['fr_v1']['coalition_offers'][$o]??null;
+            if($offer===null||$offer['pm']!==$pm||$offer['deputy']!==$mid)continue;
+            if($offer['status']==='pending'&&$day>$offer['expires_on'])$offer['status']='expired';
+            $offers[]=$offer;
+        }
+        return ['pm_mandate'=>$pm,'targets'=>$targets,'offers'=>$offers,'priorities'=>self::AGREEMENT_PRIORITIES,
+            'binding_vote'=>false,'enacts_policy'=>false,'party_whip_modelled'=>false];
     }
     private static function president(array $s,string $day):?array{
         $m=$s['mandates'][$s['active']['president']??'']??null;
@@ -88,6 +104,7 @@ final class FrenchCareerProcedures
             if($day>=$r['next_on']&&(!in_array($stage,['await_president','await_referendum'],true)||$s['careers'][$pres['career']]['account']===null))return 'revision_step';
         }
         if(FrenchCareerFinance::due($s,$day))return 'finance_step';
+        if(FrenchCareerFinance::due($s,$day,true))return 'social_finance_step';
         return null;
     }
     private static function revisionEvidence(array $s,ConstitutionalRevision $r,string $id,string $day,string $kind,array $data):array{
@@ -168,6 +185,7 @@ final class FrenchCareerProcedures
                 case 'withdraw_revision':$v['revision']['stage']='withdrawn';break;
                 case 'revision_step':self::revisionStep($s,$day);break;
                 case 'finance_step':FrenchCareerFinance::advance($s,$day);break;
+                case 'social_finance_step':FrenchCareerFinance::advance($s,$day,true);break;
                 case 'resolve_confidence':
                     $c=&$v['confidence'];$c['resolved_on']=$day;
                     if(($s['active']['prime-minister']??null)!==$c['pm']||$s['assembly']!=='active'||self::president($s,$day)===null){$c['status']='moot';break;}
@@ -197,11 +215,43 @@ final class FrenchCareerProcedures
         $pending=self::pending($v);$confidencePending=($v['confidence']['status']??null)==='pending';
         if($confidencePending)self::check(!in_array($kind,['request_dissolution','confirm_dissolution','engage_49_3','file_censure'],true),'Confidence proceeding pending');
         switch($kind){
+            case 'offer_coalition':
+                self::check(($v['version']??null)===self::FINANCE_VERSION&&$pm&&$s['assembly']==='active'&&is_string($value),'Coalition offer unavailable');
+                $parts=explode('|',$value);
+                self::check(count($parts)===2&&preg_match('/^deputy-[1-9][0-9]{0,2}$/D',$parts[0])===1&&in_array($parts[1],self::AGREEMENT_PRIORITIES,true),'Invalid coalition offer');
+                [$office,$priority]=$parts;$target=$s['active'][$office]??null;
+                self::check($target!==null&&$s['mandates'][$target]['expires']>$day,'Active deputy required');
+                $old=$v['coalition_offers'][$office]??null;
+                self::check($old===null||$old['pm']!==$mid||$old['deputy']!==$target||!in_array($old['status'],['pending','accepted'],true)||($old['status']==='pending'&&$day>$old['expires_on']),'Existing coalition offer');
+                $v['coalition_offers'][$office]=['id'=>'agreement-'.substr(hash('sha256',$s['world'].'|'.$e['command']),0,40),'office'=>$office,'pm'=>$mid,'deputy'=>$target,
+                    'priority'=>$priority,'created_on'=>$day,'expires_on'=>self::shift($day,14),'status'=>'pending','decided_on'=>null];break;
+            case 'accept_coalition':
+            case 'decline_coalition':
+            case 'withdraw_coalition':
+                self::check(($v['version']??null)===self::FINANCE_VERSION&&($pm||$deputy)&&is_string($value),'Coalition decision unavailable');
+                $found=null;foreach($v['coalition_offers']??[] as $o=>$offer)if($offer['id']===$value){$found=$o;break;}
+                self::check($found!==null,'Unknown coalition offer');
+                $offer=&$v['coalition_offers'][$found];
+                self::check($offer['pm']===($s['active']['prime-minister']??null)&&$offer['deputy']===($s['active'][$found]??null),'Stale coalition mandate');
+                if($kind==='withdraw_coalition'){
+                    self::check(($mid===$offer['pm']||$mid===$offer['deputy'])&&in_array($offer['status'],['pending','accepted'],true),'Coalition withdrawal unavailable');
+                    $offer['status']='withdrawn';
+                }else{
+                    self::check($deputy&&$mid===$offer['deputy']&&$offer['status']==='pending'&&$day<=$offer['expires_on'],'Only addressed deputy may decide timely offer');
+                    $offer['status']=$kind==='accept_coalition'?'accepted':'declined';
+                    if($kind==='accept_coalition')$v['support'][$mid]=['pm'=>$offer['pm'],'position'=>'support','day'=>$day];
+                }
+                $offer['decided_on']=$day;break;
             case 'declare_support':
                 self::check(self::continuityEnabled($s)&&$deputy&&$s['assembly']==='active'&&isset($s['active']['prime-minister'])&&in_array($value,['support','oppose','withdraw'],true),'Parliamentary support declaration unavailable');
                 $pmId=$s['active']['prime-minister'];$previous=$v['support'][$mid]??null;
                 self::check($previous===null||$previous['pm']!==$pmId||$previous['position']!==$value,'Unchanged parliamentary support');
-                $v['support'][$mid]=['pm'=>$pmId,'position'=>$value,'day'=>$day];break;
+                $v['support'][$mid]=['pm'=>$pmId,'position'=>$value,'day'=>$day];
+                $office=$s['mandates'][$mid]['office'];$offer=$v['coalition_offers'][$office]??null;
+                if($value!=='support'&&$offer!==null&&$offer['status']==='accepted'&&$offer['deputy']===$mid&&$offer['pm']===$pmId){
+                    $v['coalition_offers'][$office]['status']='withdrawn';$v['coalition_offers'][$office]['decided_on']=$day;
+                }
+                break;
             case 'request_confidence':
                 self::check($value===null&&$has('government.request_confidence')&&$s['assembly']==='active'&&$pending===null&&!$confidencePending&&
                     !in_array($v['dissolution']['status']??null,['requested','consulted'],true)&&self::shift($day,3)<self::end()&&
@@ -227,8 +277,8 @@ final class FrenchCareerProcedures
                 $r=$v['revision'];
                 self::check(($deputy||$senator)&&$s['assembly']==='active'&&($r['stage']??null)==='congress'&&$day<$r['next_on']&&in_array($value,['yes','no','abstain'],true)&&!isset($r['congress_votes'][$mid]),'Congress vote unavailable');
                 $v['revision']['congress_votes'][$mid]=$value;break;
-            case 'file_budget':FrenchCareerFinance::file($s,$e);break;
-            case 'vote_budget':FrenchCareerFinance::vote($s,$e);break;
+            case 'file_budget':case 'file_social_budget':FrenchCareerFinance::file($s,$e);break;
+            case 'vote_budget':case 'vote_social_budget':FrenchCareerFinance::vote($s,$e);break;
             case 'request_dissolution':
                 self::check($value===null&&$pres&&$s['assembly']==='active'&&$pending===null&&isset($s['active']['prime-minister'])
                     &&!in_array($v['dissolution']['status']??null,['requested','consulted'],true)&&$day>=(new \DateTimeImmutable($v['last_early_election']))->modify('+1 year')->format('Y-m-d')
@@ -287,9 +337,9 @@ final class FrenchCareerProcedures
     public static function view(array $s,string $day):?array{
         if(!isset($s['fr_v1']))return null;
         $v=$s['fr_v1'];$r=self::revision($v,$day)->snapshot();
-        return ['version'=>self::VERSION,'classification'=>'fictional_day_level_procedures','dissolution'=>$v['dissolution'],'next_assembly'=>$v['next_assembly'],
+        return ['version'=>$v['version'],'classification'=>'fictional_day_level_procedures','dissolution'=>$v['dissolution'],'next_assembly'=>$v['next_assembly'],
             'early_election'=>$v['early_election'],'last_early_election'=>$v['last_early_election'],'pending_motion'=>self::pending($v),
             'recent_motions'=>array_slice(array_values($v['motions']),-10),'engaged_sessions'=>$v['engaged_sessions'],'session'=>ParliamentaryLifecycle::ordinarySession($day),
-            'caretaker'=>$v['caretaker']??null,'parliamentary_support'=>self::supportView($s,$day),'confidence'=>$v['confidence']??null,'congress_available'=>self::congressAllowed($v,$day),'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
+            'caretaker'=>$v['caretaker']??null,'parliamentary_support'=>self::supportView($s,$day),'coalition'=>self::coalitionView($s,$day),'confidence'=>$v['confidence']??null,'congress_available'=>self::congressAllowed($v,$day),'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
     }
 }
