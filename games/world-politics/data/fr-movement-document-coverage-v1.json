@@ -1,0 +1,574 @@
+{
+  "classification": "neutral source coverage audit; no candidate certification",
+  "reviewed_on": "2026-11-28",
+  "documents": [
+    {
+      "id": "programme",
+      "url": "https://www.les-nationalistes.com/notre-combat/programme/",
+      "points": [
+        {
+          "point": 1,
+          "domain": "civil-liberties",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 2,
+          "domain": "civil-liberties",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 3,
+          "domain": "equality-religion-nationality",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 4,
+          "domain": "family-health-equality",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 5,
+          "domain": "equality-migration",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 6,
+          "domain": "foreign-defense",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "DiplomaticSimulation",
+            "StrategicDefensePlanning"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 7,
+          "domain": "europe",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "OrganizationSimulation",
+            "EuropeanTradeFeedback"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 8,
+          "domain": "national-service-equality",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "NationalServiceLaw"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 9,
+          "domain": "money-debt",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "SovereignDebtLedger",
+            "FrancFiscalLedger"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 10,
+          "domain": "education",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchPublicServices"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 11,
+          "domain": "public-administration",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 12,
+          "domain": "tax",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchFiscalQualification",
+            "FrenchCareerFinance"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 13,
+          "domain": "public-services",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchPublicServices"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 14,
+          "domain": "judicial-independence",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "BicameralLegislation"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 15,
+          "domain": "territorial-administration",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 16,
+          "domain": "democratic-rights",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "ConstitutionalRevision",
+            "CareerInstitutionLedger"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 17,
+          "domain": "infrastructure",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "IndustrialCapital",
+            "FrenchPublicServices"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 18,
+          "domain": "labor-ownership",
+          "coverage": "partial_proxy",
+          "generic_modules": [
+            "ProfessionalCorporations",
+            "CorporationWageFeedback",
+            "PublicEquityLedger"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [
+            "frv1-benedetti-branch-wage"
+          ],
+          "fully_implemented": false
+        },
+        {
+          "point": 19,
+          "domain": "industry",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "IndustrialCapital",
+            "FirmEconomy"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 20,
+          "domain": "trade",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "WorldEconomicSimulation",
+            "EuCareerTrade"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 21,
+          "domain": "agriculture-environment",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchDemography"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 22,
+          "domain": "defense-digital",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "StrategicDefensePlanning"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 23,
+          "domain": "territorial-security",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "CivilMobilisation",
+            "StrategicDefensePlanning"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 24,
+          "domain": "social-protection-equality",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "FrenchCareerFinance",
+            "SocialEconomy"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 25,
+          "domain": "international-cooperation",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "DiplomaticSimulation",
+            "OrganizationSimulation"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        }
+      ]
+    },
+    {
+      "id": "manifesto",
+      "url": "https://www.les-nationalistes.com/notre-combat/manifeste-nationaliste/",
+      "points": [
+        {
+          "point": 1,
+          "domain": "europe",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "OrganizationSimulation",
+            "EuropeanTradeFeedback"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 2,
+          "domain": "territorial-security",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "CivilMobilisation",
+            "StrategicDefensePlanning"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 3,
+          "domain": "language",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 4,
+          "domain": "territorial-administration",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 5,
+          "domain": "national-service-equality",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "NationalServiceLaw"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 6,
+          "domain": "equality-nationality",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 7,
+          "domain": "civil-liberties-media",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 8,
+          "domain": "religious-freedom",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 9,
+          "domain": "family-equality",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 10,
+          "domain": "institutions",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "CareerInstitutionLedger",
+            "FrenchCareerProcedures"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 11,
+          "domain": "democratic-rights",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "ConstitutionalRevision",
+            "CareerInstitutionLedger"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 12,
+          "domain": "democratic-rights",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "ConstitutionalRevision",
+            "CareerInstitutionLedger"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 13,
+          "domain": "judicial-independence",
+          "coverage": "rights_review_only",
+          "generic_modules": [
+            "BicameralLegislation"
+          ],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 14,
+          "domain": "education",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchPublicServices"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 15,
+          "domain": "culture",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 16,
+          "domain": "religion-education",
+          "coverage": "rights_review_only",
+          "generic_modules": [],
+          "rights_review_required": true,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 17,
+          "domain": "labor",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "ProfessionalCorporations"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 18,
+          "domain": "economy",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "DomesticPolicySimulation"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 19,
+          "domain": "trade",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "WorldEconomicSimulation",
+            "EuCareerTrade"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 20,
+          "domain": "money-debt",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "SovereignDebtLedger",
+            "FrancFiscalLedger"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 21,
+          "domain": "infrastructure",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "IndustrialCapital",
+            "FrenchPublicServices"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 22,
+          "domain": "agriculture-environment",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchDemography"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 23,
+          "domain": "environment",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "SocialEconomy"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 24,
+          "domain": "social-protection",
+          "coverage": "generic_engine_only",
+          "generic_modules": [
+            "FrenchCareerFinance",
+            "SocialEconomy"
+          ],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        },
+        {
+          "point": 25,
+          "domain": "symbols",
+          "coverage": "unmapped",
+          "generic_modules": [],
+          "rights_review_required": false,
+          "executable_policy_ids": [],
+          "fully_implemented": false
+        }
+      ]
+    }
+  ],
+  "schema": "fr-movement-document-coverage-v1",
+  "person_reference": "campaign2027-yvan-benedetti",
+  "attribution": "public movement documents, not certified personal electoral platform",
+  "accession_context": {
+    "source_document": "programme",
+    "source_section": "preamble",
+    "classification": "documentary_claim_not_prediction",
+    "describes_systemic_crisis": true,
+    "certified_election_required_for_public_career": true,
+    "crisis_grants_office": false,
+    "constitutional_rupture": "externally_certified_fictional_outcome_only",
+    "tactical_path_modelled": false
+  },
+  "programme_complete": false
+}

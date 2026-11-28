@@ -34,6 +34,8 @@ jobs:
         run: php tests/wp134-fr-v1.php
       - name: France V1 fiscal, EU and multi-year qualification
         run: php tests/wp135-fr-qualification.php
+      - name: Documentary political programme coverage and accession gates
+        run: php tests/wp136-documentary-coverage.php
       - name: Political identity domain tests
         run: php tests/wp01-political-roster.php
       - name: REST contract tests (no running server)

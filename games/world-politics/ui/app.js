@@ -39,6 +39,18 @@ async function lobby(){internationalMode=false;internationalNo=null;$('internati
  if(!d.universes.length)$('worlds').append(el('p','Aucun univers sur cette page.'));
  clear($('identity'));option($('identity'),'','Personnage fictif');for(const p of o.provisional_programme_choices||[])if(!frenchV1&&p.playable)option($('identity'),p.reference_id||p.id,p.name+' — édition provisoire, programme incomplet');for(const p of o.candidate_directory_2027||[]){if(p.playable)option($('identity'),p.reference_id,p.name);else{const x=el('option',p.name+' — Programme encore non disponible');x.disabled=true;$('identity').append(x);}}
  $('fiction').hidden=false;clear($('objectives'));for(const p of c.fictional_objectives)option($('objectives'),p.id,p.id);
+ const review=$('programme-review');clear(review);
+ const audit=o.movement_document_review;
+ if(audit){
+  line(review,'Couverture documentaire',audit.points_indexed+' points indexés ; '+audit.fully_implemented_points+' intégralement vérifiés');
+  line(review,'Accession','Crise documentaire distincte du mandat certifié ; aucune accession automatique.');
+  const names={partial_proxy:'Modèle partiel',rights_review_only:'Contrôle des droits requis',generic_engine_only:'Moteur générique uniquement',unmapped:'Non modélisé'};
+  for(const doc of audit.documents){
+   const section=el('details');section.append(el('summary',doc.id==='programme'?'Programme — 25 points':'Manifeste — 25 points'));
+   for(const p of doc.points)line(section,String(p.point)+' · '+p.domain,names[p.coverage]||'Non vérifié');
+   review.append(section);
+  }
+ }
  clear($('countries'));for(const p of c.countries)line($('countries'),p.code,p.public_economic_career?'Carrière politique et économique':frenchV1?'Non jouable — simulation / référence':p.isolated_institutions?'Institutions isolées':'Référence documentaire');
  say('Univers publics — page '+page+'.');
 }

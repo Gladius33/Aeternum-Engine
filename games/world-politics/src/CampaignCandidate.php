@@ -10,6 +10,7 @@ require_once __DIR__.'/ProvisionalFrenchProgramme.php';
 require_once __DIR__.'/FrenchPublicSourceEditions.php';
 require_once __DIR__.'/FrenchExpandedProgramme.php';
 require_once __DIR__.'/FrenchV1QuantitativeEditions.php';
+require_once __DIR__.'/FrenchMovementDocumentReview.php';
 
 /** Choose the player-controlled identity at creation, not an electoral claim.
  * The immutable simulation character ID and all score rules are unchanged.
@@ -222,7 +223,7 @@ final class CampaignCandidate
             'historical_choices'=>array_map(fn($p)=>['id'=>$p['id'],'name'=>$p['name'],'as_of'=>$p['as_of'],'sources'=>$p['sources'],'playable'=>false,'availability_code'=>'historical_archive_only','availability_label_fr'=>'Archive historique — non jouable en 2027'],$ref['roster_compatible_profiles']),
             'historical_reference_sha'=>$ref['reference_sha'],'historical_programme_scope'=>$ref['programme_partial_scope'],'historical_measure_count'=>$ref['curated_measure_count'],'historical_selection_is_alternate_history'=>true,
             'target_election_year'=>2027,'historical_reference_election_year'=>2022,'historical_choices_are_2027_candidates'=>false,
-            'programme_2027_reference'=>self::programme2027Reference(),'campaign_2027_choices'=>self::campaign2027Choices(),'candidate_directory_2027'=>self::candidateDirectory2027(),'french_political_directory'=>self::politicalDirectory(),'provisional_programme_choices'=>self::v1Choices(),'public_programme_evidence'=>ProvisionalFrenchProgramme::evidence(),'fictional_candidate_playable'=>true,'incomplete_candidate_selection_blocked'=>true,'explicit_v1_source_editions_allowed'=>true,
+            'programme_2027_reference'=>self::programme2027Reference(),'campaign_2027_choices'=>self::campaign2027Choices(),'candidate_directory_2027'=>self::candidateDirectory2027(),'french_political_directory'=>self::politicalDirectory(),'provisional_programme_choices'=>self::v1Choices(),'public_programme_evidence'=>ProvisionalFrenchProgramme::evidence(),'movement_document_review'=>FrenchMovementDocumentReview::report(),'fictional_candidate_playable'=>true,'incomplete_candidate_selection_blocked'=>true,'explicit_v1_source_editions_allowed'=>true,
             'future_eligibility_certified'=>false,'programme_mechanics_enabled'=>false,
             'managed_universe_explicit_programme_catalog'=>PresidentialProgramme::measureCatalog(),
             'historical_social_measure_catalog'=>SocialProgramme::definitions(),'historical_measures_automatically_imported'=>false,'changes_score_rules'=>false];
