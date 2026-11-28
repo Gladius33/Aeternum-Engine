@@ -37,7 +37,7 @@ final class GlobalCompetition
         return $out;
     }
     /** Internal read helper also usable by isolated rollback fixtures. */
-    public static function collect(\PDO $db):array{
+    public static function collect(\PDO $db,bool $frCareerOnly=false):array{
         if(!$db->inTransaction())throw new \LogicException('Consistent competition snapshot required');
         $rows=[];
         foreach(CareerScorePublication::verifiedRows($db,null,null) as $r){
@@ -46,7 +46,7 @@ final class GlobalCompetition
                 'control_days'=>$r['tenure'],'credit_days'=>$r['credit'],'gain_bps'=>$r['gain'],'score'=>$r['score'],
                 'through_day'=>$r['through'],'terminal'=>$r['terminal'],'evidence_sha'=>$r['evidence_sha']];
         }
-        foreach(ExecutiveCombinedRanking::verifiedRows($db,null) as $r){
+        if(!$frCareerOnly)foreach(ExecutiveCombinedRanking::verifiedRows($db,null) as $r){
             $rows[]=['account'=>$r['account'],'country'=>$r['country'],'universe_no'=>$r['universe_no'],
                 'series'=>$r['country'].'-'.$r['generation'],'mode'=>'executive','model'=>$r['model'],'cohort_sha'=>$r['cohort_sha'],
                 'control_days'=>$r['control_days'],'credit_days'=>0,'gain_bps'=>$r['gain_bps'],'score'=>$r['score'],
@@ -62,8 +62,9 @@ final class GlobalCompetition
         $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $db->exec('SET TRANSACTION READ ONLY');$db->beginTransaction();
         try{
-            $ranked=self::collect($db);
-            $digest=hash('sha256',json_encode(['version'=>self::VERSION,'rows'=>$ranked],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
+            require_once __DIR__.'/FrenchV1Release.php';
+            $fr=FrenchV1Release::active();$ranked=self::collect($db,$fr);
+            $digest=hash('sha256',json_encode(['version'=>self::VERSION,'release_profile'=>$fr?'fr-v1':'international-alpha','rows'=>$ranked],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));
             if($snapshot!==null&&!hash_equals($digest,$snapshot))throw new AlphaHttpError(409,'ranking_snapshot_changed');
             $rows=[];foreach(array_slice($ranked,($page-1)*50,50) as $r){
                 $account=$r['account'];unset($r['account'],$r['series'],$r['evidence_sha']);
@@ -73,7 +74,7 @@ final class GlobalCompetition
             return ['version'=>self::VERSION,'scope'=>'global','page'=>$page,'snapshot'=>$digest,'total'=>count($ranked),'rows'=>$rows,
                 'minimum_actual_tenure_days'=>self::MIN_DAYS,'formula'=>'max(0,floor(1000*(T+W)/365.2425)+G_bps)',
                 'career_credit_included'=>true,'best_single_period_per_account'=>true,'official_ranking_eligible'=>false,
-                'comparability'=>'uncalibrated_cross_country_and_mode_raw_points','cohort_rankings_retained'=>true];
+                'release_profile'=>$fr?'fr-v1':'international-alpha','comparability'=>$fr?'uncalibrated_french_career_cohorts':'uncalibrated_cross_country_and_mode_raw_points','cohort_rankings_retained'=>true];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
 }

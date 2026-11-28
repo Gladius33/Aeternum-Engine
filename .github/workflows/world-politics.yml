@@ -12,6 +12,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  WP_RELEASE_PROFILE: international-alpha
 jobs:
   headless-contract:
     runs-on: ubuntu-24.04

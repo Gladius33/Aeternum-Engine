@@ -23,3 +23,6 @@ Apply migration 049 before running the updated game. The `WP_EXPERIMENTAL_BUDGET
 
 
 The federated `/api/v1/global-competition` endpoint is available to authenticated players and accessible from both browser modes. It requires a minimum of 365 actual days in office, preserves verified opening career credit, and fails closed when stored score evidence is invalid. It does not merge world clocks or claim economic calibration. Keep the career evidence key and source cohort manifests on restore; the global ranking is recomputed rather than stored.
+
+
+France V1 deployment defaults to the public French career pool. Do not set `WP_RELEASE_PROFILE=international-alpha` on the public service. That explicit setting exists to retain the prior internal integration and CI. Use the French career scheduler. New public worlds include daily diplomatic replies; existing worlds are not silently upgraded. Foreign admissions and legacy world gameplay routes are disabled in the French profile. The scope gate does not replace HTTPS, the private invitation, testing or operational acceptance.

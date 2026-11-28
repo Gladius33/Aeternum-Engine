@@ -255,6 +255,25 @@ ck(req('GET',$pp.'/career',null,$etoken)['body']['mandates']===[],'joining confe
 $publicCareer=$public['body']['career_id'];
 $publicRoster=$cs->audit($pw)['careers'];$publicOpponent=array_key_first(array_filter($publicRoster,fn($c)=>$c['account']===null));
 $cs->certifyBallot($pw,['ballot'=>['registered'=>1000,'first'=>['votes'=>[$publicCareer=>600,$publicOpponent=>300],'blank_invalid'=>20],'second'=>null],'first_round_day'=>'2027-05-14','second_round_day'=>'2027-05-14'],'public-score-ballot-01',$secret);
+$dc=req('GET',$pp.'/diplomacy',null,$etoken);
+ck($dc['status']===200&&$dc['body']['enabled']&&count($dc['body']['mandates'])===1,'France V1 diplomatic authority from actual presidential mandate');
+$dm=$dc['body']['mandates'][0];$dp=['kind'=>'propose','mandate'=>$dm['id'],'generation'=>$dm['generation'],'to'=>'state_de','action'=>'dialogue'];
+$dr=req('POST',$pp.'/diplomacy',$dp,$etoken,'career-diplomacy-fixture-01',$dc['body']['etag']);
+ck($dr['status']===202,'France V1 nonbinding dialogue submitted');
+ck(req('POST',$pp.'/diplomacy',$dp,$etoken,'career-diplomacy-fixture-01',$dc['body']['etag'])===$dr,'France V1 diplomacy receipt idempotent');
+ck(req('POST',$pp.'/diplomacy',$dp+['from'=>'state_de'],$etoken,'career-diplomacy-spoof-01',$dc['body']['etag'])['status']===409,'France V1 actor spoof denied');
+ck(req('GET',$pp.'/diplomacy',null,$etoken)['body']['offers'][0]['from']==='state_fr','France V1 French origin bound by server');
+require_once __DIR__.'/../games/world-politics/src/FrenchV1Release.php';
+$oldRelease=getenv('WP_RELEASE_PROFILE');putenv('WP_RELEASE_PROFILE=fr-v1');
+try{
+    $release=\Aeternum\WorldPolitics\FrenchV1Release::class;
+    $release::guard($pdo,'GET','/api/v1'.$pp.'/career');
+    foreach(['/api/v1/universes/join','/api/v1/worlds/'.$w.'/clock/advances','/api/v1/career-worlds/'.$w.'/career','/api/v1/career-worlds'] as $blocked){
+        try{$release::guard($pdo,'POST',$blocked);throw new RuntimeException('France V1 blocked route accepted');}catch(\Aeternum\WorldPolitics\AlphaHttpError $expected){ck($expected->status===404,'France V1 blocked route '.$blocked);}
+    }
+    ck(\Aeternum\WorldPolitics\PlayableScope::report()['human_playable_countries']===['FR'],'France V1 only FR selectable');
+    ck(!$release::candidateAllowed('campaign2027-jean-luc-melenchon-v2'),'France V1 incomplete programme denied');
+}finally{putenv($oldRelease===false?'WP_RELEASE_PROFILE':'WP_RELEASE_PROFILE='.$oldRelease);}
 putenv('WP_DATASET_BRIDGE_KEY=ci-dataset-bridge-key-not-for-production');
 putenv('WP_DATASET_AUTO_CAPTURE=YES');
 // The game world is enrolled by capture, independently of any player's paid tier.

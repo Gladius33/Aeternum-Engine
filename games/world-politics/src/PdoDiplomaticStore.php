@@ -15,6 +15,7 @@ require_once __DIR__.'/UniverseAutonomy.php';
  */
 final class PdoDiplomaticStore
 {
+    private bool $careerTransaction=false;
     public function __construct(
         private readonly \PDO $pdo,
         private readonly GeopoliticalActorRegistry $actors,
@@ -115,7 +116,7 @@ final class PdoDiplomaticStore
         ),0,32);
 
         $this->admitRead($world);
-        $this->pdo->beginTransaction();
+        if(!$this->careerTransaction)$this->pdo->beginTransaction();
         try {
             WorldMutationFence::admit(
                 $this->pdo,$world,$actor,$operation,$operation==='clock' ? ($payload['target_day']??null) : null
@@ -143,7 +144,7 @@ final class PdoDiplomaticStore
                 }
                 // Permission revocation must also prevent replay of receipts.
                 $this->checkCommandAuthority($world,$operation,$payload);
-                $this->pdo->commit();
+                if(!$this->careerTransaction)$this->pdo->commit();
                 return json_decode($receipt['response_json'],true,64,JSON_THROW_ON_ERROR);
             }
 
@@ -201,14 +202,20 @@ final class PdoDiplomaticStore
                 ]);
             }
 
-            $this->pdo->commit();
+            if(!$this->careerTransaction)$this->pdo->commit();
             return $response;
         } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            if (!$this->careerTransaction&&$this->pdo->inTransaction()) $this->pdo->rollBack();
             throw $e;
         }
     }
 
+    public function executeInCareerTransaction(string $world,string $operation,array $payload,string $key,string $etag):array{
+        if(!$this->pdo->inTransaction()||!($this->principal instanceof CareerDiplomaticPrincipal)||$this->careerTransaction
+            ||!in_array($operation,['propose','respond'],true))throw new \LogicException('Career diplomacy transaction required');
+        $this->careerTransaction=true;
+        try{return $this->execute($world,$operation,$payload,$key,$etag);}finally{$this->careerTransaction=false;}
+    }
     private function admitRead(string $world):void
     {
         if (!$this->principal->allows($world,$this->principal->actorId(),'diplomacy.read')) {

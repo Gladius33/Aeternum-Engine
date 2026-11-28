@@ -1,6 +1,12 @@
-# World Politics — route to a playable V1 (WP126–134)
+# World Politics — France-only V1; international roadmap retained (WP126–134)
 
 Status: execution started, 28 November 2026. This supersedes no historical evidence or previously pinned rules. A technical private alpha is not a playable release. Work remains on the dedicated World Politics branch; no merge to generic engine main. The work packages below group unresolved items from WP114–125 and subsequent corrective increments.
+
+## Product decision — France-only V1 (28 November 2026)
+
+The initial release exposes only the public French political career pool. All foreign human admissions and legacy standalone gameplay routes are disabled in the default France release profile; the existing international alpha remains available only via explicit operator opt-in. Foreign states remain documentary and simulated diplomatic interlocutors. International career and full foreign institutional work is deferred to V2+, not a V1 acceptance blocker. French career diplomacy now has mandate-bound nonbinding proposals and daily foreign AI replies in newly created public worlds; old diplomatic snapshots remain unchanged. Incomplete actual 2027 programmes are disabled at both admission and candidate-option level. The French global competition uses only the French career pool, retaining signed pre-presidential credit; the existing international experimental league is preserved in internal mode.
+
+V1 is not yet qualified: French dissolution/legislative renewal integration, legislative responsibility (including article 49.3), constitutional revision UI, annual budgets and trade-to-domestic effects, complete political programme execution, economic validation, and full target deployment/long-run testing remain acceptance blockers. No real election result or future programme is invented. No production readiness assertion from a source commit.
 
 ## Release gates and scope
 
@@ -164,3 +170,7 @@ Migration 049 adds an opt-in fictional standing budget preference for each forei
 
 ### WP131 federated global competition
 A new authenticated global view now combines the signed qualified French career series and independently recomputed managed national executive periods. A common 365 actual-day minimum applies across both modes. The verified opening-career waiting credit is preserved and included in the same time formula; equal credited time and equal gain have equal ranks. Best single period per account, no cumulative multi-world points, deterministic ties, pseudonyms, stable snapshot pagination, bounded reads, missing scores excluded. Source cohort rankings and previous snapshot formats stay available. Tests cover credit parity, minimum actual tenure, tamper rejection, and the signed career fixture. Cross-country/mode economic calibration is not established; this is a unified experimental global scoreboard, not an official league. The existing universe-specific rankings remain in place because the two universe pools are physically separate. G2/G3 still require the unresolved national institutions, multinational career pool and target qualification. No claim of real multi-year execution from synthetic fixtures.
+
+
+### France V1 scope and career diplomacy implementation
+Default `WP_RELEASE_PROFILE` is France-only unless explicitly set to `international-alpha`. Tests for the archived international pilot retain the latter setting. The release gate is enforced in the authenticated gateway, including private foreign career and legacy world routes, rather than merely hiding navigation. French public-world admission denies incomplete real programmes even where a provisional alpha edition exists. Newly provisioned French public careers pin daily diplomatic replies and a distinct score cohort; current authorized president, PM or foreign-affairs minister can propose/respond in a fenced transaction, with state ETag, mandate generation, idempotency and server-bound French actor. No sanctions, treaty ratification, or economic effect asserted by an offer. Regression assertions are added, not executed in this source-only revision.

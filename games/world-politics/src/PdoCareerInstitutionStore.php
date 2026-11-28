@@ -623,14 +623,14 @@ final class PdoCareerInstitutionStore
         WorldMutationFence::seed($this->db,$world);
         $s=CareerInstitutionLedger::initial($world,'FR','career',$day);$j=CareerInstitutionLedger::json($s);
         $this->query('INSERT INTO wp_career_ledgers(world_id,initial_json,state_json,state_sha) VALUES(?,?,?,?)',[$world,$j,$j,CareerInstitutionLedger::digest($s)]);
-        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true);
+        require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true);
         $this->seedAutonomousLocked($world,['committed_day'=>$day,'revision'=>0],$secret);
         $this->seedFrenchSupplementLocked($world,['committed_day'=>$day,'revision'=>0],true);
         $e=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'participation-opening-v1','actor'=>'career-participation-clerk','operation'=>'participation_enable','payload'=>['version'=>CareerParticipation::VERSION]];
         $e['evidence_sha']=CareerParticipation::digest($e);$this->applyLocked($e,$this->evidence->sign($e));
         $this->query('INSERT INTO wp_career_public_worlds(world_id) VALUES(?)',[$world]);
         $no=(int)$this->db->lastInsertId();
-        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2');
+        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1');
         return ['world_id'=>$world,'universe_no'=>$no];
     }
     private static function seasonEnd():string{
@@ -759,6 +759,47 @@ final class PdoCareerInstitutionStore
             $principal=new CareerEconomicProposalPrincipal($this->db,$world,$p['mandate']);
             $dom=new PdoDomesticPolicyStore($this->db,$principal);
             return $dom->proposeInCareerTransaction($world,['policy_id'=>$p['policy_id'],'effective_day'=>$p['effective_day']],$key,$etag);
+        });
+    }
+    public function diplomacyForSession(string $world,string $token,?array $body=null,?string $key=null,?string $etag=null):array{
+        return $this->tx(function()use($world,$token,$body,$key,$etag){
+            require_once __DIR__.'/CareerDiplomaticPrincipal.php';
+            require_once __DIR__.'/PdoDiplomaticStore.php';
+            $clock=$this->clock($world);$account=$this->sessionAccount($token);$this->activeAccount($world,$account);
+            $s=$this->replay($world,$this->row($world));$day=$clock['committed_day'];
+            CareerInstitutionLedger::check($s['country']==='FR'&&$s['mode']==='career','French career required');
+            $sha=$this->query("SELECT reference_bundle_sha FROM wp_alpha_worlds WHERE world_id=? AND scenario='wp-career-v1'",[$world])->fetchColumn();
+            CareerInstitutionLedger::check(is_string($sha),'economic world required');
+            $bundle=(new PdoGlobalReferenceBundles($this->db))->load($sha);
+            $mandates=[];
+            foreach($s['active'] as $office=>$mid){
+                $m=$s['mandates'][$mid];$power=match($office){'president'=>'president.represent','prime-minister'=>'government.coordinate','minister-foreign_affairs'=>'ministry.foreign_affairs.propose',default=>null};
+                if($power!==null&&CareerInstitutionLedger::allows($s,$account,$mid,$m['generation'],$power,$day))$mandates[$mid]=$m;
+            }
+            $mid=$body['mandate']??null;
+            $principal=new CareerDiplomaticPrincipal($this->db,$world,$body===null?$account:(is_string($mid)?$mid:$account),$body!==null&&is_string($mid)&&isset($mandates[$mid]));
+            $store=new PdoDiplomaticStore($this->db,$bundle->actors,$principal);$r=$store->read($world);$d=$r['state'];
+            CareerInstitutionLedger::check($d['day']===$day,'diplomatic publication mismatch');
+            $enabled=isset($d['daily_ai']);
+            $actions=['dialogue','humanitarian_assistance','trade_cooperation','treaty_proposal','express_support','express_opposition'];
+            if($body===null){
+                $offers=array_values(array_filter($d['proposals'],fn($p)=>$p['from']==='state_fr'||$p['to']==='state_fr'));
+                usort($offers,fn($a,$b)=>strcmp($b['created_on'],$a['created_on'])?:strcmp($a['id'],$b['id']));
+                return ['world_id'=>$world,'day'=>$day,'etag'=>$r['etag'],'enabled'=>$enabled,
+                    'mandates'=>array_map(fn($m)=>['id'=>$m['id'],'office'=>$m['office'],'generation'=>$m['generation']],array_values($mandates)),
+                    'targets'=>array_values(array_filter(array_map(fn($a)=>['id'=>$a['id'],'label'=>$a['label'],'kind'=>$a['kind']],$bundle->actors->all()),fn($a)=>$a['id']!=='state_fr')),
+                    'actions'=>$actions,'offers'=>array_slice($offers,0,50),'classification'=>'nonbinding_simulated_diplomacy'];
+            }
+            CareerInstitutionLedger::check($enabled&&is_string($mid)&&isset($mandates[$mid])&&is_int($body['generation']??null)&&$body['generation']===$mandates[$mid]['generation'],'diplomatic mandate denied');
+            CareerInstitutionLedger::check(is_string($key)&&is_string($etag),'diplomatic preconditions required');
+            if(($body['kind']??null)==='propose'){
+                CareerInstitutionLedger::fields($body,['kind','mandate','generation','to','action']);
+                CareerInstitutionLedger::check(is_string($body['to'])&&in_array($body['action'],$actions,true),'unsupported diplomatic action');
+                return $store->executeInCareerTransaction($world,'propose',['from'=>'state_fr','to'=>$body['to'],'action'=>$body['action']],$key,$etag);
+            }
+            CareerInstitutionLedger::fields($body,['kind','mandate','generation','proposal_id','accepted']);
+            CareerInstitutionLedger::check($body['kind']==='respond'&&is_string($body['proposal_id'])&&is_bool($body['accepted']),'invalid diplomatic response');
+            return $store->executeInCareerTransaction($world,'respond',['responder'=>'state_fr','proposal_id'=>$body['proposal_id'],'accepted'=>$body['accepted']],$key,$etag);
         });
     }
     public function institutionsForSession(string $world,string $token):array{

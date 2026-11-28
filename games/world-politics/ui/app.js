@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let token=null, world=null, universe=null, page=1, busy=false, internationalMode=false, internationalNo=null, internationalPage=1;
+let token=null, world=null, universe=null, page=1, busy=false, internationalMode=false, internationalNo=null, internationalPage=1, frenchV1=true;
 const apiBase='/api/v1';
 const labels={president:'Président','prime-minister':'Premier ministre',economy:'Économie',education:'Éducation',health:'Santé',justice:'Justice',interior:'Intérieur',defence:'Défense',foreign_affairs:'Affaires étrangères'};
 const errText={401:'Session expirée ou identifiants incorrects.',403:'Accès refusé.',404:'Fonction ou univers indisponible.',409:'État modifié, action incompatible ou indisponible. Actualisez avant de réessayer.',422:'Paramètres invalides.',429:'Trop de requêtes.',503:'Service indisponible.'};
@@ -20,7 +20,7 @@ async function request(path,method='GET',body,etag){
  if(!response.ok){if(response.status===401&&token)reset();throw Error(errText[response.status]||'Erreur HTTP '+response.status);}
  return response.json();
 }
-function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','global-competition','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
+function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','global-competition','career-diplomacy','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
 async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'Erreur de communication.');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 async function login(register=false){const username=$('username').value,password=$('password').value;if(register)await request('/accounts','POST',{username,password,invite:$('invite').value});const r=await request('/sessions','POST',{username,password});token=r.access_token;$('password').value='';$('invite').value='';$('auth').hidden=true;$('game').hidden=false;await lobby();}
 $('auth-form').addEventListener('submit',e=>{e.preventDefault();run(()=>login());});
@@ -33,12 +33,13 @@ $('next-worlds').addEventListener('click',()=>run(async()=>{page++;await lobby()
 $('identity').addEventListener('change',()=>{$('fiction').hidden=Boolean($('identity').value);});
 async function lobby(){internationalMode=false;internationalNo=null;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;world=null;universe=null;$('dashboard').hidden=true;$('lobby').hidden=false;
  const [d,c,o]=await Promise.all([request('/career-worlds/public/'+page),request('/career-worlds/capabilities'),request('/candidate-options')]);
+ frenchV1=c.release_profile==='fr-v1';$('international-btn').hidden=frenchV1;$('release-label').textContent=frenchV1?'V1 France · développement':'Alpha internationale interne';
  clear($('worlds'));clear($('world-choice'));option($('world-choice'),'','Choix automatique');
  for(const u of d.universes){const p=el('div');p.className='entry';p.append(el('span','Univers '+u.universe_no+' · '+u.committed_day+' · '+u.member_count+'/'+u.capacity));if(u.is_member)button(p,'Ouvrir',async()=>{world=u.world_id;universe=u.universe_no;await dashboard();});else if(u.joinable)option($('world-choice'),u.world_id,'Univers '+u.universe_no);$('worlds').append(p);}
  if(!d.universes.length)$('worlds').append(el('p','Aucun univers sur cette page.'));
- clear($('identity'));option($('identity'),'','Personnage fictif');for(const p of o.provisional_programme_choices||[])if(p.playable)option($('identity'),p.reference_id||p.id,p.name+' — édition provisoire, programme incomplet');for(const p of o.candidate_directory_2027||[]){if(p.playable)option($('identity'),p.reference_id,p.name);else{const x=el('option',p.name+' — Programme encore non disponible');x.disabled=true;$('identity').append(x);}}
+ clear($('identity'));option($('identity'),'','Personnage fictif');for(const p of o.provisional_programme_choices||[])if(!frenchV1&&p.playable)option($('identity'),p.reference_id||p.id,p.name+' — édition provisoire, programme incomplet');for(const p of o.candidate_directory_2027||[]){if(p.playable)option($('identity'),p.reference_id,p.name);else{const x=el('option',p.name+' — Programme encore non disponible');x.disabled=true;$('identity').append(x);}}
  $('fiction').hidden=false;clear($('objectives'));for(const p of c.fictional_objectives)option($('objectives'),p.id,p.id);
- clear($('countries'));for(const p of c.countries)line($('countries'),p.code,p.public_economic_career?'Carrière économique alpha':p.isolated_institutions?'Institutions isolées':'Référence documentaire');
+ clear($('countries'));for(const p of c.countries)line($('countries'),p.code,p.public_economic_career?'Carrière politique et économique':frenchV1?'Non jouable — simulation / référence':p.isolated_institutions?'Institutions isolées':'Référence documentaire');
  say('Univers publics — page '+page+'.');
 }
 $('join').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
@@ -114,7 +115,27 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  }
  for(const b of Object.values(i.state.bills||{}))line($('laws'),b.title||b.id,b.status);
  const mp=pm||own('assembly.propose')||own('senate.propose');if(mp){const input=el('input');input.maxLength=120;input.placeholder='Titre du texte';$('submit-bill').append(input);button($('submit-bill'),'Soumettre un texte',async()=>{await request(path+'/bills','POST',{mandate:mp.id,generation:mp.generation,title:input.value},i.etag);await dashboard();});}
- await cohorts();say('État publié au '+c.day+'.');
+ await careerDiplomacy(c);await cohorts();say('État publié au '+c.day+'.');
+}
+async function careerDiplomacy(c){
+ const panel=$('career-diplomacy');clear(panel);
+ const d=await request(prefix()+'/diplomacy');
+ if(d.day!==c.day){line(panel,'Actualisation','Un nouveau jour a été publié.');return;}
+ if(!d.enabled){line(panel,'Diplomatie','Non activée dans cette ancienne édition de sauvegarde.');return;}
+ line(panel,'Périmètre','Les partenaires étrangers sont simulés. Les accords de principe ne valent pas ratification.');
+ if(d.mandates.length){
+  const m=select(panel,'Mandat de représentation',d.mandates.map(x=>[x.id,officeName(x.office)]));
+  const target=select(panel,'Interlocuteur',d.targets.map(x=>[x.id,x.label]));
+  const actions={dialogue:'Dialogue',humanitarian_assistance:'Aide humanitaire',trade_cooperation:'Coopération commerciale',treaty_proposal:'Proposition de traité',express_support:'Soutien',express_opposition:'Opposition'};
+  const action=select(panel,'Action',d.actions.map(x=>[x,actions[x]||x]));
+  const auth=()=>({mandate:m.value,generation:d.mandates.find(x=>x.id===m.value).generation});
+  button(panel,'Envoyer une proposition',async()=>{await request(prefix()+'/diplomacy','POST',{kind:'propose',...auth(),to:target.value,action:action.value},d.etag);await dashboard();});
+  for(const p of d.offers.filter(p=>p.to==='state_fr'&&p.status==='pending_response')){
+   line(panel,'Proposition reçue',p.from+' · '+p.action);
+   for(const accepted of [true,false])button(panel,accepted?'Accepter en principe':'Refuser',async()=>{await request(prefix()+'/diplomacy','POST',{kind:'respond',...auth(),proposal_id:p.id,accepted},d.etag);await dashboard();});
+  }
+ }else line(panel,'Autorité','Les décisions diplomatiques sont réservées aux mandats compétents.');
+ for(const p of d.offers)line(panel,p.from+' → '+p.to,p.action+' · '+p.status+' · '+p.created_on);
 }
 async function cohorts(){const scope=$('rank-scope').value==='global'?'global':String(universe);const r=await request('/career-worlds/rankings/'+scope+'/cohorts');clear($('rank-cohort'));for(const c of r.cohorts)option($('rank-cohort'),c.cohort_sha,c.admission_mode+' · '+c.cohort_sha.slice(0,8));await ranking();}
 async function ranking(){clear($('ranking'));const id=$('rank-cohort').value;if(!id){$('ranking').append(el('p','Aucune cohorte.'));return;}const scope=$('rank-scope').value==='global'?'global':String(universe);const r=await request('/career-worlds/rankings/'+scope+'/'+id);if(!r.rows.length)$('ranking').append(el('p','Aucun score qualifié (365 jours effectifs minimum).'));for(const row of r.rows)line($('ranking'),row.rank+'. '+(row.is_you?'Vous':row.player),row.score+' points · '+row.tenure_days+' jours');}
@@ -122,7 +143,7 @@ $('rank-scope').addEventListener('change',()=>run(cohorts));$('rank-cohort').add
 async function globalCompetition(panel,page=1,snapshot=null){
  const r=await request('/global-competition'+(snapshot?'/'+page+'/'+snapshot:''));
  clear(panel);
- line(panel,'Classement global — tous les modes',fmt.format(r.total)+' joueurs qualifiés');
+ line(panel,r.release_profile==='fr-v1'?'Classement global France':'Classement global — tous les modes',fmt.format(r.total)+' joueurs qualifiés');
  line(panel,'Qualification','365 jours de pouvoir effectif ; le crédit de carrière vérifié est ajouté au temps, sans effacer ce minimum.');
  line(panel,'Comparabilité','Classement expérimental : modèles économiques non calibrés entre pays et modes.');
  for(const p of r.rows)line(panel,p.rank+' · '+(p.is_you?'Vous':p.player)+' · '+countryLabel(p.country)+' · '+(p.mode==='career'?'Carrière':'Direction nationale'),fmt.format(p.score)+' points · '+p.control_days+' jours + '+p.credit_days+' jours crédités');

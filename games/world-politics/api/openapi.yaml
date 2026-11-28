@@ -91,6 +91,52 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /career-worlds/{worldId}/diplomacy:
+    get:
+      summary: Committed French career diplomacy, own mandates and nonbinding offers
+      parameters:
+        - in: path
+          name: worldId
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Member-scoped diplomatic view}
+        '404': {description: World unavailable or not a member}
+    post:
+      summary: Make or respond to a nonbinding French diplomatic proposal
+      parameters:
+        - in: path
+          name: worldId
+          required: true
+          schema: {type: string}
+        - in: header
+          name: If-Match
+          required: true
+          schema: {type: string}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, mandate, generation]
+              properties:
+                kind: {type: string, enum: [propose, respond]}
+                mandate: {type: string}
+                generation: {type: integer, minimum: 1}
+                to: {type: string}
+                action: {type: string}
+                proposal_id: {type: string}
+                accepted: {type: boolean}
+      responses:
+        '200': {description: Response recorded}
+        '202': {description: Nonbinding proposal recorded}
+        '409': {description: Stale checkpoint or unavailable authority}
+        '428': {description: Missing precondition}
   /global-competition:
     get:
       summary: Experimental all-mode global competition with verified career credit and 365 actual tenure days

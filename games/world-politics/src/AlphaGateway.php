@@ -79,6 +79,8 @@ final class AlphaGateway
             }
             $session=$accounts->authenticate($h['authorization']??'');
             $accounts->limit('http-account',$session->id,120,60);
+            require_once __DIR__.'/FrenchV1Release.php';
+            FrenchV1Release::guard($this->db(),$method,$path);
             if ($path==='/api/v1/session' && $method==='DELETE') {
                 $session->revoke();return self::ok(200,['revoked'=>true]);
             }
@@ -132,6 +134,8 @@ final class AlphaGateway
                         AlphaAccounts::fields($body,[...(array_key_exists('world_id',$body)?['world_id']:[]),...(array_key_exists('reference_id',$body)?['reference_id']:[]),...(array_key_exists('fictional',$body)?['fictional']:[])]);
                         foreach(['world_id','reference_id'] as $k)if(array_key_exists($k,$body)&&!is_string($body[$k]))throw new AlphaHttpError(422,'invalid_public_career_join');
                         if(array_key_exists('fictional',$body)&&!is_array($body['fictional']))throw new AlphaHttpError(422,'invalid_fictional');
+                        if(FrenchV1Release::active()&&isset($body['reference_id'])&&!FrenchV1Release::candidateAllowed($body['reference_id']))
+                            throw new AlphaHttpError(409,'programme_incomplete');
                         if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                         return self::ok(201,$cs->joinPublic($token,$h['idempotency-key'],$secret,$body['world_id']??null,$body['reference_id']??null,$body['fictional']??null));
                     }
@@ -140,8 +144,17 @@ final class AlphaGateway
                         if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                         return self::ok(201,$cs->createForSession($token,$body['label'],$h['idempotency-key'],$secret,$body['profile']??'institutional',$body['country']??'FR',$body['reference_id']??null,$body['fictional']??null));
                     }
-                    if(preg_match('~^/api/v1/career-worlds/([a-z][a-z0-9_-]{0,63})/(career|characters|admission|members|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity)$~D',$path,$cm)){
+                    if(preg_match('~^/api/v1/career-worlds/([a-z][a-z0-9_-]{0,63})/(career|characters|admission|members|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity|diplomacy)$~D',$path,$cm)){
                         if($session->role($cm[1])===null)throw new AlphaHttpError(404,'not_found');
+                        if($cm[2]==='diplomacy'){
+                            if($method==='GET')return self::ok(200,$cs->diplomacyForSession($cm[1],$token));
+                            if($method==='POST'){
+                                if(!isset($h['idempotency-key'],$h['if-match']))throw new AlphaHttpError(428,'precondition_required');
+                                $r=$cs->diplomacyForSession($cm[1],$token,$body,$h['idempotency-key'],$h['if-match']);
+                                $response=self::ok($r['status'],$r['result']);$response['headers']['ETag']=$r['etag'];return $response;
+                            }
+                            throw new AlphaHttpError(405,'method_not_allowed');
+                        }
                         if($cm[2]==='institutions'&&$method==='GET')return self::ok(200,$cs->institutionsForSession($cm[1],$token));
                         if($cm[2]==='campaign-activity'&&$method==='POST'){
                             if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
@@ -267,7 +280,7 @@ final class AlphaGateway
             }
             if($path==='/api/v1/candidate-options'){
                 if($method!=='GET')throw new AlphaHttpError(405,'method_not_allowed');
-                return self::ok(200,CampaignCandidate::options());
+                return self::ok(200,FrenchV1Release::options(CampaignCandidate::options()));
             }
             $scenario=new AlphaScenario();
             if ($path==='/api/v1/scenarios' && $method==='GET') {
