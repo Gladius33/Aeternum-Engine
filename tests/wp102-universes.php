@@ -234,6 +234,7 @@ ck102($ivFr['status']===200&&$ivDe['status']===200&&$ivFr['body']['day']===$ivDe
 ck102(count(array_filter($ivFr['body']['incoming'],fn($p)=>$p['from']==='state_de'&&$p['to']==='state_fr'))===1,'German proposal reaches French inbox');
 ck102(count(array_filter($ivDe['body']['incoming'],fn($p)=>$p['from']==='state_de'))===0,'outgoing offer not an incoming one');
 $deView=array_values(array_filter($ivDe['body']['countries'],fn($c)=>$c['is_you']))[0];
+ck102($deView['federal_budget_procedure']['scope']==='federal_budget_only'&&!$deView['federal_budget_procedure']['public_player_authority']&&!$deView['federal_budget_procedure']['financial_effect'],'WP130 German federal procedure separate from general government ledger');
 ck102($deView['national_reference']['reference_as_of']==='2026-11-27'&&$deView['consumption_scenario']['scenario_index_bps']===10000,'foreign member sees pinned macro scenario');
 ck102($ivDe['body']['national_fiscal_ledger']['country']==='DE'&&$ivDe['body']['national_fiscal_ledger']['persisted']&&!$ivDe['body']['national_fiscal_ledger']['rankable'],'foreign member receives pinned experimental fiscal ledger');
 $current130=$ivDe['body']['national_fiscal_ledger']['current_fiscal_ratios'];

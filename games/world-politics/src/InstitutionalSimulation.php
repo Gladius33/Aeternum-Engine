@@ -18,6 +18,7 @@ require_once __DIR__.'/RevisionAutonomy.php';
 require_once __DIR__.'/FrenchSenateCycle.php';
 require_once __DIR__.'/CabinetRequests.php';
 require_once __DIR__.'/FinanceRequests.php';
+require_once __DIR__.'/GermanFederalBudget.php';
 
 /**
  * WP05: small deterministic institution/event aggregate. Illustrates exactly
@@ -73,6 +74,7 @@ final class InstitutionalSimulation
         if(array_key_exists('senate',$state))$expected[]='senate';
         if(array_key_exists('cabinet_requests',$state))$expected[]='cabinet_requests';
         if(array_key_exists('finance_requests',$state))$expected[]='finance_requests';
+        if(array_key_exists('german_federal_budget',$state))$expected[]='german_federal_budget';
         $keys=array_keys($state);sort($keys);sort($expected);
         if ($keys!==$expected) throw new \InvalidArgumentException('Invalid institutional snapshot fields');
         $self=new self($state['world_id'],$state['country_code'],$state['day']);
@@ -163,6 +165,12 @@ final class InstitutionalSimulation
         if(isset($state['senate'])&&($state['country_code']!=='FR'||$state['senate']!==FrenchSenateCycle::project($state['world_id'],$state['day'])))throw new \DomainException('Senate projection mismatch');
         if(isset($state['cabinet_requests']))CabinetRequests::validate($state);
         if(isset($state['finance_requests']))FinanceRequests::validate($state);
+        if(array_key_exists('german_federal_budget',$state)){
+            $g=GermanFederalBudget::restore($state['german_federal_budget'])->snapshot();
+            if($state['country_code']!=='DE'||$g['world_id']!==$state['world_id']||$g['day']!==$state['day']
+                ||$g['bundestag_seats']!==($state['accountability']['seats']['bundestag']??null))
+                throw new \DomainException('German federal budget institutional scope');
+        }
         $self->state=$state;
         return $self;
     }
@@ -448,9 +456,25 @@ final class InstitutionalSimulation
         if($this->state['country_code']!=='FR'||isset($this->state['legislation'])||$this->state['events']!==[])throw new \DomainException('Career legislation bootstrap only');
         $l=new BicameralLegislation($this->state['world_id'],$this->state['day']);$l->enablePreciseUnits();$l->enableCareerOrdinary($edition);$this->state['legislation']=$l->snapshot();
     }
+    public function enableGermanFederalBudget():void{
+        if($this->state['country_code']!=='DE'||isset($this->state['german_federal_budget'])||$this->state['events']!==[])
+            throw new \DomainException('German federal budget bootstrap only');
+        $this->state['german_federal_budget']=(new GermanFederalBudget($this->state['world_id'],$this->state['day'],$this->state['accountability']['seats']['bundestag']))->snapshot();
+    }
     public function legislation(string $role,string $action,array $payload,string $commandId):array
     {
         self::id($commandId);
+        if(isset($this->state['german_federal_budget'])){
+            if($this->state['legislature']!=='sitting')throw new \DomainException('German legislature not sitting');
+            $g=GermanFederalBudget::restore($this->state['german_federal_budget']);
+            if($action==='legislation_draft')$bill=$g->draft($role,$commandId,$payload);
+            elseif($action==='legislation_evidence')$bill=$g->certify($role,$payload);
+            else throw new \DomainException('German budget legislative action forbidden');
+            $this->state['german_federal_budget']=$g->snapshot();
+            $result=['bill'=>$bill,'policy_authorized'=>false,'federal_scope_only'=>true];
+            $this->state['events'][]=['id'=>$commandId,'on'=>$this->state['day'],'kind'=>$action,'actor_role'=>$role,'result'=>$result];
+            return $result;
+        }
         if(!isset($this->state['legislation']))throw new \DomainException('No legislation pilot');
         if(isset($this->state['recurring_elections'])&&$this->state['legislature']==='dissolved')throw new \DomainException('Assembly dissolved: legislative decisions suspended in this pilot');
         $l=BicameralLegislation::restore($this->state['legislation']);
@@ -555,6 +579,10 @@ final class InstitutionalSimulation
                 }
             }
             $this->state['legislation']=$l->snapshot();
+        }
+        if(isset($this->state['german_federal_budget'])){
+            $g=GermanFederalBudget::restore($this->state['german_federal_budget']);$g->advance($targetDay);
+            $this->state['german_federal_budget']=$g->snapshot();
         }
         $this->state['day']=$targetDay;
         if(isset($this->state['autonomous_formation'])){

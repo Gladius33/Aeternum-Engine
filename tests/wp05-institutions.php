@@ -108,3 +108,36 @@ $us->decide('member_of_congress','submit_bill',['title'=>'Congressional legislat
 wp5($us->snapshot()['bills']['law2']['initiated_by_role']==='member_of_congress','US Congress alone originates this simplified legislative action');
 
 echo "WP05 country-specific institutional domain tests passed.\n";
+
+
+// WP130 Germany: separate federal supplementary bill, trusted evidence,
+// conservative no-mediation route, no general-government accounting effect.
+$deBudget=new InstitutionalSimulation('de-budget-fixture','DE','2027-05-14');
+$deBudget->enableAccountability('initial-government',['bundestag'=>100]);
+$deBudget->enableGermanFederalBudget();
+$draft=['fiscal_year'=>2027,'receipts_delta_cents'=>100000,'expense_delta_cents'=>300000,'financing_delta_cents'=>200000];
+wp5reject(fn()=>$deBudget->legislation('scenario_bill_author','legislation_draft',$draft,'de-budget-invalid'),'German federal government role required');
+wp5reject(fn()=>$deBudget->legislation('federal_government','legislation_draft',array_replace($draft,['financing_delta_cents'=>0]),'de-budget-unbalanced'),'German federal financing balance checked');
+$r=$deBudget->legislation('federal_government','legislation_draft',$draft,'de-budget-first');
+wp5($r['bill']['status']==='filed'&&!$r['policy_authorized']&&$r['bill']['comment_until']==='2027-06-04','German simultaneous filing and consultation interval');
+$e=['world_id'=>'de-budget-fixture','country'=>'DE','bill_id'=>'de-budget-first','day'=>'2027-05-14','evidence_id'=>'vote-first','kind'=>'bundestag_vote','yes'=>55,'no'=>35,'abstain'=>5,'absent'=>5];
+wp5reject(fn()=>$deBudget->legislation('legislation_clerk','legislation_evidence',$e,'cmd-early'),'German early final vote rejected');
+$deBudget->advanceTo('2027-06-04');
+$e['day']='2027-06-04';
+wp5reject(fn()=>$deBudget->legislation('federal_government','legislation_evidence',$e,'cmd-own-vote'),'German government cannot certify its own vote');
+$r=$deBudget->legislation('legislation_clerk','legislation_evidence',$e,'cmd-vote');
+wp5($r['bill']['status']==='bundestag_passed'&&$r['bill']['mediation_until']==='2027-06-25','German Bundestag majority and mediation window');
+$noM=['world_id'=>'de-budget-fixture','country'=>'DE','bill_id'=>'de-budget-first','day'=>'2027-06-04','evidence_id'=>'mediation-clear','kind'=>'bundesrat_no_mediation'];
+wp5reject(fn()=>$deBudget->legislation('legislation_clerk','legislation_evidence',$noM,'cmd-early-clear'),'German no mediation cannot be certified prematurely');
+$blocked=InstitutionalSimulation::restore($deBudget->snapshot());
+$blocked->legislation('legislation_clerk','legislation_evidence',array_replace($noM,['kind'=>'bundesrat_mediation_requested','evidence_id'=>'mediation-request']),'cmd-block');
+wp5($blocked->snapshot()['german_federal_budget']['bills']['de-budget-first']['status']==='mediation_required','German mediation blocks simplified route');
+$deBudget->advanceTo('2027-06-26');$noM['day']='2027-06-26';
+$deBudget->legislation('legislation_clerk','legislation_evidence',$noM,'cmd-clear');
+$pub=['world_id'=>'de-budget-fixture','country'=>'DE','bill_id'=>'de-budget-first','day'=>'2027-06-26','evidence_id'=>'publish-first','kind'=>'promulgation','publication_ref'=>'fictional-gazette-one','fiscal_constraints_reviewed'=>true];
+wp5reject(fn()=>$deBudget->legislation('legislation_clerk','legislation_evidence',array_replace($pub,['fiscal_constraints_reviewed'=>false]),'cmd-no-review'),'German fiscal constraints evidence required');
+$r=$deBudget->legislation('legislation_clerk','legislation_evidence',$pub,'cmd-publish');
+wp5($r['bill']['status']==='promulgated'&&$r['bill']['effective_on']==='2027-06-27'&&!$r['bill']['financial_effect'],'German promulgated simulated instrument does not book general-government amounts');
+wp5(InstitutionalSimulation::restore($deBudget->snapshot())->hash()===$deBudget->hash(),'German federal bill exact replay');
+$tamper=$deBudget->snapshot();$tamper['german_federal_budget']['bills']['de-budget-first']['expense_delta_cents']++;
+wp5reject(fn()=>InstitutionalSimulation::restore($tamper),'German federal bill rejects altered derived state');

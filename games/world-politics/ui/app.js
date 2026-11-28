@@ -191,6 +191,14 @@ async function internationalDashboard(){
    const keys={household_npish_consumption_per_capita_real:'Consommation réelle par habitant',gdp_per_capita_ppp_real:'PIB réel par habitant en PPA',central_government_debt:'Dette de l’administration centrale (% PIB)',revenue_excluding_grants_central_government:'Recettes centrales hors dons',expense_central_government:'Dépenses centrales',tax_revenue_central_government:'Recettes fiscales centrales',youth_unemployment_modelled:'Chômage des jeunes',gini_index:'Indice de Gini',total_natural_resource_rents:'Rentes des ressources naturelles',government_education_expenditure_share:'Dépenses publiques d’éducation',physicians_density:'Médecins pour 1 000 habitants',hospital_beds_density:'Lits hospitaliers pour 1 000 habitants'};
    for(const [id,label] of Object.entries(keys))line($('international-observations'),label,observedLabel(profile.observations[id]));
   }
+  if(own.federal_budget_procedure){
+   const g=own.federal_budget_procedure;
+   line($('international-observations'),'Budget fédéral allemand','Procédure de loi de finances rectificative distincte du modèle macroéconomique ; preuves institutionnelles requises.');
+   line($('international-observations'),'Délais du pilote','21 jours de consultation du Bundesrat puis fenêtre de médiation de 21 jours.');
+   line($('international-observations'),'Textes enregistrés',String(g.bills.length)+' (Assemblée fictive de '+g.bundestag_seats+' sièges)');
+   for(const b of g.bills)line($('international-observations'),'Texte '+b.id,b.status+' — '+b.fiscal_year+' ; sans écriture comptable automatique');
+   line($('international-observations'),'Autorité','Lecture seule dans le navigateur ; médiation, objections et contrôle budgétaire intégral non implémentés.');
+  }
   const ledger=d.national_fiscal_ledger;
   if(ledger){
    const pct=v=>(100*v/ledger.reference_gdp_units).toFixed(4)+' % du PIB de référence';
