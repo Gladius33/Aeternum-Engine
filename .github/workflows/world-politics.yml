@@ -30,6 +30,8 @@ jobs:
         run: |
           find games/world-politics/src -name '*.php' -print0 | xargs -0 -n1 php -l
           find tests -maxdepth 1 -name 'wp*.php' -print0 | xargs -0 -n1 php -l
+      - name: France V1 procedural regression
+        run: php tests/wp134-fr-v1.php
       - name: Political identity domain tests
         run: php tests/wp01-political-roster.php
       - name: REST contract tests (no running server)
@@ -570,6 +572,16 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null
           "$RUNNER_TEMP/wp-browser-venv/bin/python" tests/wp133-browser.py
+          kill "$pid"
+          wait "$pid" || true
+          WP_RELEASE_PROFILE=fr-v1 php -S 127.0.0.1:18733 -t games/world-politics/public games/world-politics/public/index.php >> "$tmp/browser-http.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18733/api/v1/health >/dev/null
+          "$RUNNER_TEMP/wp-browser-venv/bin/python" tests/wp134-fr-browser.py
 
   wp125-source-handoff:
     needs: [headless-contract, mariadb-rosters, private-alpha-http, research-isolated-http, wp133-browser-acceptance]

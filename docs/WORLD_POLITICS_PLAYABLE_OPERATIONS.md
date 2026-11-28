@@ -26,3 +26,6 @@ The federated `/api/v1/global-competition` endpoint is available to authenticate
 
 
 France V1 deployment defaults to the public French career pool. Do not set `WP_RELEASE_PROFILE=international-alpha` on the public service. That explicit setting exists to retain the prior internal integration and CI. Use the French career scheduler. New public worlds include daily diplomatic replies; existing worlds are not silently upgraded. Foreign admissions and legacy world gameplay routes are disabled in the French profile. The scope gate does not replace HTTPS, the private invitation, testing or operational acceptance.
+
+
+New French public worlds pin the constitutional procedure and limited annual/corrective finance models; do not retrofit existing saves. The French career scheduler settles signed due stages. Backup signed career events and all institutional/domestic journals atomically. CI includes a real browser acceptance in the default France-only profile and retains internal international tests. No production claim from a source commit.

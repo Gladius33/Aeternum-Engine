@@ -64,7 +64,11 @@ final class CareerInstitutionLedger
         return $m;
     }
     private static function grant(array &$s,array $g,string $day,string $reason,?array $previous,string $command):void{
-        self::fields($g,['office','career','expires','interim']);self::id($g['career']);$office=$g['office'];$rule=self::office($office);self::day($g['expires']);
+        self::fields($g,['office','career','expires','interim']);self::id($g['career']);$office=$g['office'];$rule=self::office($office);
+        if(isset($s['fr_v1'])&&$office==='president'){
+            $expiry=\DateTimeImmutable::createFromFormat('!Y-m-d',$g['expires']);
+            self::check($expiry!==false&&$expiry->format('Y-m-d')===$g['expires'],'presidential expiry date');
+        }else self::day($g['expires']);
         self::check(isset($s['careers'][$g['career']])&&!isset($s['active'][$office])&&$g['expires']>$day&&is_bool($g['interim']),'grant scope');
         self::check(!$g['interim']||$office==='president','interim scope');
         if($rule['kind']==='deputy')self::check($s['assembly']==='active','assembly not active');
@@ -246,7 +250,7 @@ final class CareerInstitutionLedger
             // Conservative vacancy fixture: the interrupted incumbent is not
             // a candidate until the reason-specific eligibility adapter exists.
             if($outgoing!==null&&$id===$outgoing['career'])continue;
-            if($c['admitted_on']>$dates['candidacy_lock']||isset($occupied[$id]))continue;
+            if($c['admitted_on']>$dates['candidacy_lock']||(!isset($s['fr_v1'])&&isset($occupied[$id])))continue;
             if($old!==null&&$id===$old['career']&&$s['constitution_rules']['term_limit']!==null&&$old['terms']>=$s['constitution_rules']['term_limit'])continue;
             $weight=1000+hexdec(substr(hash('sha256','wp119-synthetic-ballot-v1|'.$s['world'].'|'.$day.'|'.$id),0,4));
             if(($s['cabinet_autonomy']??null)===self::CABINET_V6){
@@ -291,7 +295,14 @@ final class CareerInstitutionLedger
         $reason=$old===null?'election':(!$old['interim']&&$old['career']===$winner?'renewal':'succession');
         $date=new \DateTimeImmutable($day);$year=(int)$date->format('Y')+$s['constitution_rules']['next_term_years'];$month=(int)$date->format('m');
         $first=$date->setDate($year,$month,1);$expires=$first->setDate($year,$month,min((int)$date->format('d'),(int)$first->format('t')))->format('Y-m-d');
-        return ['reason'=>$reason,'close'=>$old===null?[]:['president'],'grants'=>[['office'=>'president','career'=>$winner,'expires'=>$expires,'interim'=>false]]];
+        $close=$old===null?[]:['president'];
+        if(isset($s['fr_v1'])&&$reason!=='renewal'){
+            $winnerPM=false;
+            foreach($s['active'] as $office=>$mid)if($office!=='president'&&$s['mandates'][$mid]['career']===$winner){$close[]=$office;if($office==='prime-minister')$winnerPM=true;}
+            if($winnerPM)foreach(array_keys($s['active']) as $office)if(str_starts_with($office,'minister-'))$close[]=$office;
+            $close=array_values(array_unique($close));
+        }
+        return ['reason'=>$reason,'close'=>$close,'grants'=>[['office'=>'president','career'=>$winner,'expires'=>$expires,'interim'=>false]]];
     }
     /** Vacancy-only cabinet continuity. Selection is a deterministic scenario
      * convention among documented, unencumbered AI careers; not evidence of
@@ -492,6 +503,12 @@ final class CareerInstitutionLedger
                 &&$s['active']===[]&&$s['mandates']===[]&&!isset($s['cabinet_autonomy'])&&in_array($p['version'],[self::CABINET_V2,self::CABINET_V3,self::CABINET_V4,self::CABINET_V5,self::CABINET_V6],true)
                 &&$e['actor']==='career-ai-clerk'&&$e['evidence_sha']===self::digest(['kind'=>'cabinet-autonomy-pin-v1','world'=>$s['world'],'day'=>$day,'payload'=>$p]),'cabinet autonomy opening pin');
             $s['cabinet_autonomy']=$p['version'];
+        }elseif($op==='fr_v1_enable'){
+            require_once __DIR__.'/FrenchCareerProcedures.php';FrenchCareerProcedures::enable($s,$e);
+        }elseif($op==='fr_procedure'){
+            require_once __DIR__.'/FrenchCareerProcedures.php';$out=FrenchCareerProcedures::apply($s,$e);
+            foreach($out['close'] as $office)self::close($s,$office,$day,$out['reason']);
+            if($out['reason']==='censure')$s['government']='vacant';
         }elseif($op==='campaign_activity'){
             require_once __DIR__.'/CareerCampaignActivity.php';
             CareerCampaignActivity::apply($s,$e);
@@ -506,6 +523,7 @@ final class CareerInstitutionLedger
                 &&self::json($p['result'])===self::json(CareerAssemblyElection::plan($s,$day,$p['eligible']))
                 &&$p['result']!==null,'assembly election proof');
             foreach($p['result']['close'] as $o)self::close($s,$o,$day,'election');
+            if(isset($s['fr_v1'])){require_once __DIR__.'/FrenchCareerProcedures.php';FrenchCareerProcedures::election($s,$day);}
             foreach($p['result']['grants'] as $g)self::grant($s,$g,$day,'election',null,$e['command']);
             $s['assembly_elections'][$day]=$p['result'];
         }elseif($op==='senate_candidacy'){
@@ -535,6 +553,7 @@ final class CareerInstitutionLedger
                 &&in_array($p['chamber'],['assembly','senate'],true)&&is_string($p['mandate'])&&is_int($p['generation'])
                 &&in_array($p['choice'],['yes','no','abstain'],true)
                 &&$e['evidence_sha']===self::digest(['kind'=>'career-ordinary-vote-v1','world'=>$s['world'],'day'=>$day,'actor'=>$e['actor'],'payload'=>$p]),'ordinary vote shape');
+            if(isset($s['fr_v1'])){require_once __DIR__.'/FrenchCareerProcedures.php';self::check(!FrenchCareerProcedures::blocksBill($s,$p['bill']),'Responsibility proceeding owns the bill');}
             $ability=$p['chamber']==='assembly'?'assembly.vote':'senate.vote';
             self::check($s['assembly']==='active'&&self::allows($s,$e['actor'],$p['mandate'],$p['generation'],$ability,$day),'ordinary vote authority denied');
             self::check(!isset($s['ordinary_votes'][$p['bill']][$p['mandate']]),'ordinary vote already recorded');

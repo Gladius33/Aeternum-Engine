@@ -141,6 +141,12 @@ final class PdoDomesticPolicyStore
         try{return $this->execute($world,'propose',$payload,$key,$etag);}finally{$this->careerTransaction=false;}
     }
 
+    public function aidInCareerTransaction(string $world,string $action,string $key,string $etag):array{
+        if(!$this->pdo->inTransaction()||!($this->principal instanceof CareerEconomicAidPrincipal)||$this->careerTransaction||!isset(UkraineAidPolicy::ACTIONS[$action]))
+            throw new \LogicException('Verified discretionary aid transaction required');
+        $this->careerTransaction=true;
+        try{return $this->execute($world,'corporation',['action'=>$action],$key,$etag);}finally{$this->careerTransaction=false;}
+    }
     private function propose(DomesticPolicySimulation $sim,array $payload): array
     {
         $id=$payload['policy_id'];

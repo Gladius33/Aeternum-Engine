@@ -1,0 +1,50 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/../games/world-politics/src/FrenchCareerProcedures.php';
+require_once __DIR__.'/../games/world-politics/src/CareerAssemblyElection.php';
+use Aeternum\WorldPolitics\CareerInstitutionLedger as L;
+use Aeternum\WorldPolitics\FrenchCareerProcedures as P;
+use Aeternum\WorldPolitics\CareerAssemblyElection as E;
+use Aeternum\WorldPolitics\FrenchCareerFinance as F;
+use Aeternum\WorldPolitics\BicameralLegislation as B;
+function ck134(bool $ok,string $why):void{if(!$ok)throw new RuntimeException($why);}
+function event134(array $s,string $day,string $actor,array $p,string $op='fr_procedure'):array{
+    $e=['world'=>$s['world'],'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'test-'.substr(hash('sha256',L::json([$day,$actor,$p])),0,40),'actor'=>$actor,'operation'=>$op,'payload'=>$p];
+    $e['evidence_sha']=P::digest($e);return $e;
+}
+$s=L::initial('world-fr-v1-test','FR','career','2027-05-14');$s['cabinet_autonomy']=L::CABINET_V6;
+P::enable($s,event134($s,'2027-05-14','career-constitutional-clerk',['version'=>P::VERSION],'fr_v1_enable'));
+foreach(['president'=>['p','president.request_dissolution','president.request_revision'],'prime-minister'=>['pm','government.coordinate'],'deputy-1'=>['dep','assembly.vote','assembly.propose'],'minister-economy'=>['min','ministry.economy.propose']] as $o=>$v){
+    $id='m-'.$v[0];$s['careers'][$v[0]]=['account'=>'acct-'.$v[0]];$s['active'][$o]=$id;
+    $s['mandates'][$id]=['id'=>$id,'office'=>$o,'career'=>$v[0],'generation'=>1,'start'=>'2027-05-14','expires'=>'2032-05-14','end'=>null,'interim'=>false,'powers'=>array_slice($v,1)];
+}
+$act=static function(array &$s,string $day,string $who,string $kind,?string $value=null):array{return P::apply($s,event134($s,$day,'acct-'.$who,['kind'=>$kind,'mandate'=>'m-'.$who,'generation'=>1,'value'=>$value]));};
+$auto=static function(array &$s,string $day):void{$kind=P::due($s,$day);ck134($kind!==null,'Due event');P::apply($s,event134($s,$day,'career-constitutional-clerk',['kind'=>$kind]));};
+$original=$s;
+$act($s,'2027-05-14','p','request_dissolution');
+try{$act($s,'2027-05-14','p','confirm_dissolution');throw new RuntimeException('Unconsulted dissolution accepted');}catch(DomainException $expected){}
+$auto($s,'2027-05-15');$result=$act($s,'2027-05-15','p','confirm_dissolution');
+ck134($result['close']===['deputy-1']&&$s['assembly']==='dissolved'&&E::next($s,'2027-05-15')==='2027-06-12','Early election 28 days');
+ck134(E::due($s,'2027-06-12'),'Early election due');
+P::election($s,'2027-06-12');ck134($s['assembly']==='active'&&E::next($s,'2027-06-13')==='2032-06-12','Calendar resets');
+try{$act($s,'2027-06-13','p','request_dissolution');throw new RuntimeException('Article 12 interval ignored');}catch(DomainException $expected){}
+$act($s,'2027-06-14','dep','file_censure');$m=$s['fr_v1']['motions'][$s['fr_v1']['pending_motion']];
+ck134(count($m['signatories'])===58&&$m['resolve_on']==='2027-06-16','Censure signatures and delay');
+$act($s,'2027-06-15','dep','vote_censure','yes');ck134(P::due($s,'2027-06-15')===null,'No premature tally');
+$auto($s,'2027-06-16');$m=$s['fr_v1']['motions'][$m['id']];
+ck134($m['votes_for']>=0&&$m['votes_for']<=577&&($m['status']==='adopted')===($m['votes_for']>=289),'Absolute majority');
+$l=new B('world-fr-v1-test','2027-05-14');$l->enablePreciseUnits();$l->enableCareerOrdinary('career-ordinary-v2');
+$b=$l->draft('ordinary-test','education-reform');
+$l->certify(['world_id'=>'world-fr-v1-test','country'=>'FR','day'=>'2027-05-14','evidence_id'=>'file-ordinary','bill_id'=>'ordinary-test','kind'=>'file','procedure_certified'=>true,'data'=>['government_project'=>true,'accelerated'=>false,'joint_opposition'=>false,'filing_certified'=>true]]);
+$l->advance('2027-06-27');$l->certify(['world_id'=>'world-fr-v1-test','country'=>'FR','day'=>'2027-06-27','evidence_id'=>'resolved-49','bill_id'=>'ordinary-test','kind'=>'career_49_3_result','procedure_certified'=>true,'data'=>['text_sha'=>$b['texts']['standard'],'motion_filed'=>false,'votes_for'=>0,'engaged_on'=>'2027-06-25','filed_on'=>null]]);
+ck134($l->snapshot()['bills']['ordinary-test']['next_chamber']==='senate'&&B::restore($l->snapshot())->snapshot()===$l->snapshot(),'49.3 adoption replays');
+$s=$original;$act($s,'2027-06-17','pm','request_revision','presidential-seven-year-referendum');
+ck134($s['fr_v1']['revision']['stage']==='await_president'&&$s['constitution_rules']['next_term_years']===5,'PM proposal alone cannot amend constitution');
+$act($s,'2027-06-18','p','approve_revision');ck134($s['fr_v1']['revision']['stage']==='assembly','Identical chamber route');
+$s=$original;$options=F::options($s,'2027-10-01');ck134(count($options)===3,'2028 annual options');
+try{$act($s,'2027-10-01','dep','file_budget',$options[0]['id']);throw new RuntimeException('Deputy impersonated PM');}catch(DomainException $expected){}
+$act($s,'2027-10-01','pm','file_budget',$options[0]['id']);ck134(F::view($s,'2027-10-01')['flow']['stage']==='assembly','Budget filed');
+for($i=0;$i<6;$i++){$flow=F::view($s,'2027-10-01')['flow'];if($flow===null)break;$auto($s,$flow['next_on']);}
+$b=F::view($s,'2027-12-01')['bills'][0];ck134(in_array($b['status'],['published','rejected'],true),'Budget terminal');
+if($b['status']==='published')ck134($b['effective_on']==='2028-01-01','No immediate appropriation');
+echo "PASS French V1 dissolution, censure, ordinary 49.3, constitutional initiative, finance procedure\n";

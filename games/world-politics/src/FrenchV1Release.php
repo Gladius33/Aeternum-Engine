@@ -28,7 +28,7 @@ final class FrenchV1Release
             ||$path==='/api/v1/candidate-options'||$path==='/api/v1/national-renewal-calendar'
             ||preg_match('~^/api/v1/global-competition(?:/[1-9][0-9]{0,2}/[a-f0-9]{64})?$~D',$path)
             ||preg_match('~^/api/v1/career-worlds/(?:capabilities|join|public(?:/[1-9][0-9]{0,5})?|rankings/(?:global|[1-9][0-9]{0,8})/(?:cohorts|[a-f0-9]{64}(?:/[1-9][0-9]{0,2}/[a-f0-9]{64})?))$~D',$path))return;
-        if(preg_match('~^/api/v1/career-worlds/(world-[a-f0-9]{32})/(career|characters|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity|diplomacy)$~D',$path,$m)){
+        if(preg_match('~^/api/v1/career-worlds/(world-[a-f0-9]{32})/(career|characters|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity|diplomacy|constitutional-actions|discretionary-aid)$~D',$path,$m)){
             $q=$db->prepare('SELECT 1 FROM wp_career_public_worlds WHERE world_id=?');$q->execute([$m[1]]);
             if($q->fetchColumn()!==false)return;
         }

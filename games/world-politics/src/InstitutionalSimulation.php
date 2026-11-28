@@ -65,6 +65,7 @@ final class InstitutionalSimulation
         if (array_key_exists('political_ai',$state)) $expected[]='political_ai';
         if (array_key_exists('revision',$state)) $expected[]='revision';
         if (array_key_exists('legislation',$state)) $expected[]='legislation';
+        if (array_key_exists('career_finance',$state)) $expected[]='career_finance';
         if(array_key_exists('recurring_elections',$state))$expected[]='recurring_elections';
         if(array_key_exists('foreign_recurring',$state))$expected[]='foreign_recurring';
         if(array_key_exists('formation_protocol',$state))$expected[]='formation_protocol';
@@ -498,6 +499,38 @@ final class InstitutionalSimulation
         return $result;
     }
 
+    /** Server-only projection of a verified career event, in the same world transaction. */
+    public function synchronizeCareerProcedure(array $before,array $after,array $e):void{
+        $day=$this->state['day'];$world=$this->state['world_id'];
+        if($this->state['country_code']!=='FR'||$before['world']!==$world||$after['world']!==$world||$e['day']!==$day||!isset($before['fr_v1'],$after['fr_v1']))
+            throw new \DomainException('Career institutional projection scope');
+        if($before['assembly']!==$after['assembly']){
+            if($after['assembly']==='dissolved'){
+                if($this->state['legislature']!=='sitting')throw new \DomainException('Assembly projection already dissolved');
+                $this->state['legislature']='dissolved';$this->state['last_dissolution']=$day;
+                $this->state['election']=['earliest'=>self::plus($day,20),'deadline'=>self::plus($day,40),'status'=>'scheduled','career_poll'=>$after['fr_v1']['early_election']];
+                $this->state['consultations']=$after['fr_v1']['dissolution']['consultations'];
+            }else{
+                if($this->state['legislature']!=='dissolved'||$e['operation']!=='assembly_election')throw new \DomainException('No certified early election');
+                $this->state['legislature']='sitting';$this->state['last_election']=$day;$this->state['election']['status']='career_result_certified';$this->state['consultations']=[];
+            }
+        }elseif($e['operation']==='assembly_election')$this->state['last_election']=$day;
+        if($before['fr_v1']['revision_json']!==$after['fr_v1']['revision_json']){
+            $r=ConstitutionalRevision::restore(json_decode($after['fr_v1']['revision_json'],true,64,JSON_THROW_ON_ERROR));$r->advance($day);$this->state['revision']=$r->snapshot();
+        }
+        if(($before['fr_v1']['finance_json']??null)!==($after['fr_v1']['finance_json']??null)){
+            require_once __DIR__.'/FrenchCareerFinance.php';$this->state['career_finance']=FrenchCareerFinance::law($after);
+        }
+        if(($e['payload']['kind']??null)==='resolve_motion'){
+            $id=$before['fr_v1']['pending_motion'];$m=$after['fr_v1']['motions'][$id];
+            if($m['bill_id']!==null&&$m['status']!=='moot'){
+                $eid='career49-'.substr(hash('sha256',$world.'|'.$id),0,40);
+                $this->legislation('legislation_clerk','legislation_evidence',['world_id'=>$world,'country'=>'FR','day'=>$day,'evidence_id'=>$eid,'bill_id'=>$m['bill_id'],
+                    'kind'=>'career_49_3_result','procedure_certified'=>true,'data'=>['text_sha'=>$m['text_sha'],'motion_filed'=>$m['filed_on']!==null,
+                    'votes_for'=>$m['votes_for'],'engaged_on'=>$m['engaged_on'],'filed_on'=>$m['filed_on']]],$eid);
+            }
+        }
+    }
     /** Advance deterministic game clock, executing only approved due events. */
     public function advanceTo(string $targetDay,?array $opinion=null):array
     {

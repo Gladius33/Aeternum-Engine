@@ -239,6 +239,18 @@ final class BicameralLegislation
                     ||!is_bool($d['accelerated'])||!is_bool($d['joint_opposition'])||($d['accelerated']&&$d['joint_opposition']))
                     throw new \DomainException('Invalid filing or acceleration');
                 $b['filed_on']=$this->s['day'];$b['accelerated']=$d['accelerated'];$b['status']='navette';break;
+            case 'career_49_3_result':
+                self::fields($d,['text_sha','motion_filed','votes_for','engaged_on','filed_on']);
+                if(($this->s['career_ordinary']??null)!=='career-ordinary-v2'||$b['status']!=='navette'||$b['next_chamber']!=='assembly'||$b['readings']['assembly']!==0
+                    ||$b['texts']['standard']!==$d['text_sha']||!is_bool($d['motion_filed'])||!is_int($d['votes_for'])||$d['votes_for']<0||$d['votes_for']>577
+                    ||!is_string($d['engaged_on'])||$d['engaged_on']<self::shift($b['filed_on'],42)
+                    ||($d['motion_filed']?(!is_string($d['filed_on'])||$d['filed_on']<$d['engaged_on']||$d['filed_on']>self::shift($d['engaged_on'],1)||$this->s['day']<self::shift($d['filed_on'],2))
+                        :($d['filed_on']!==null||$d['votes_for']!==0||$this->s['day']<self::shift($d['engaged_on'],2))))
+                    throw new \DomainException('Invalid career ordinary responsibility result');
+                if($d['motion_filed']&&$d['votes_for']>=289){$b['status']='rejected';break;}
+                $b['readings']['assembly']++;
+                $b['last_votes']['assembly']=['day'=>$this->s['day'],'version'=>'standard','vote'=>['passed'=>true,'method'=>'article_49_3','motion_filed'=>$d['motion_filed'],'censure_votes_for'=>$d['votes_for']]];
+                $b['next_chamber']='senate';break;
             case 'reading':
                 self::fields($d,['chamber','version','text_sha','yes','no','abstain','blank_invalid','amendment_certified','reading_delay_certified']);
                 $ch=$d['chamber'];$v=$d['version'];

@@ -12,32 +12,37 @@ final class CareerAssemblyElection{
     public static function digest(array $e):string{return CareerInstitutionLedger::digest(['kind'=>self::VERSION,'world'=>$e['world'],'day'=>$e['day'],'actor'=>$e['actor'],'operation'=>$e['operation'],'payload'=>$e['payload']]);}
     public static function next(array $s,string $day):?string{
         if(!self::enabled($s))return null;
+        if(isset($s['fr_v1'])){
+            require_once __DIR__.'/FrenchCareerProcedures.php';$next=$s['fr_v1']['next_assembly'];
+            return $day<=$next&&$next<FrenchCareerProcedures::end()&&!isset($s['assembly_elections'][$next])?$next:null;
+        }
         foreach(['2029-06-10','2034-06-10','2039-06-10','2044-06-10'] as $d)
             if($day<=$d&&!isset($s['assembly_elections'][$d]))return $d;
         return null;
     }
-    private static function cutoff(string $election):string{return (new \DateTimeImmutable($election))->modify('-7 days')->format('Y-m-d');}
+    private static function cutoff(string $election,array $s=[]):string{return (new \DateTimeImmutable($election))->modify(isset($s['fr_v1'])?'-14 days':'-7 days')->format('Y-m-d');}
+    private static function open(array $s):bool{return $s['assembly']==='active'||(isset($s['fr_v1'])&&$s['assembly']==='dissolved'&&$s['fr_v1']['early_election']!==null);}
     private static function eligibleOffice(array $s,string $id):bool{
         foreach($s['active'] as $o=>$mid)if($s['mandates'][$mid]['career']===$id&&!str_starts_with($o,'deputy-'))return false;
         return true;
     }
     public static function view(array $s,string $day,?string $id):?array{
         $next=self::next($s,$day);if($next===null)return null;
-        return ['classification'=>'synthetic_district_election','election_day'=>$next,'candidacy_deadline'=>self::cutoff($next),
-            'can_declare'=>$id!==null&&$day<=self::cutoff($next)&&$s['assembly']==='active'&&self::eligibleOffice($s,$id),
+        return ['classification'=>'synthetic_district_election','election_day'=>$next,'candidacy_deadline'=>self::cutoff($next,$s),
+            'can_declare'=>$id!==null&&$day<=self::cutoff($next,$s)&&self::open($s)&&self::eligibleOffice($s,$id),
             'own_candidacy'=>$id===null?null:($s['assembly_candidacies'][$next][$id]??null),
             'last_election'=>array_key_last($s['assembly_elections']??[])];
     }
     public static function declare(array &$s,array $e):void{
         $p=$e['payload'];CareerInstitutionLedger::fields($p,['career','seat','election_day']);
         $id=$p['career'];$day=$e['day'];$next=self::next($s,$day);
-        CareerInstitutionLedger::check(self::enabled($s)&&$next!==null&&$p['election_day']===$next&&$day<=self::cutoff($next)
+        CareerInstitutionLedger::check(self::enabled($s)&&$next!==null&&$p['election_day']===$next&&$day<=self::cutoff($next,$s)
             &&is_string($id)&&isset($s['careers'][$id])&&$s['careers'][$id]['account']!==null&&$s['careers'][$id]['account']===$e['actor']
-            &&$s['assembly']==='active'&&self::eligibleOffice($s,$id)&&is_int($p['seat'])&&$p['seat']>=1&&$p['seat']<=577
+            &&self::open($s)&&self::eligibleOffice($s,$id)&&is_int($p['seat'])&&$p['seat']>=1&&$p['seat']<=577
             &&$e['evidence_sha']===self::digest($e),'assembly candidacy denied');
         $s['assembly_candidacies'][$next][$id]=['seat'=>$p['seat'],'declared_on'=>$day];
     }
-    public static function due(array $s,string $day):bool{return self::next($s,$day)===$day&&$s['assembly']==='active';}
+    public static function due(array $s,string $day):bool{return self::next($s,$day)===$day&&self::open($s);}
     public static function plan(array $s,string $day,array $eligible):?array{
         if(!self::due($s,$day))return null;
         $sorted=$eligible;sort($sorted,SORT_STRING);
@@ -46,7 +51,7 @@ final class CareerAssemblyElection{
         $close=[];foreach($s['active'] as $o=>$mid)if(str_starts_with($o,'deputy-'))$close[]=$o;
         sort($close,SORT_STRING);$contests=[];
         foreach($s['assembly_candidacies'][$day]??[] as $id=>$c){
-            if(!in_array($id,$eligible,true)||!self::eligibleOffice($s,$id)||$c['declared_on']>self::cutoff($day))continue;
+            if(!in_array($id,$eligible,true)||!self::eligibleOffice($s,$id)||$c['declared_on']>self::cutoff($day,$s))continue;
             $contests[$c['seat']][]=$id;
         }
         ksort($contests,SORT_NUMERIC);$grants=[];$results=[];

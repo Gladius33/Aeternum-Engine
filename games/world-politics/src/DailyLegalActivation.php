@@ -34,7 +34,8 @@ final class DailyLegalActivation
         if($is['world_id']!==$world||$is['country_code']!=='FR'||$is['day']!==$targetDay||!hash_equals($n['state_sha'],$i->hash())||!isset($is['legislation']))throw new \DomainException('Invalid national legal source');
         foreach($s['policies'] as $policy=>$p){
             if($p['authorized_on']!==null||$p['effective_on']<=$s['day'])continue;
-            $found=self::candidates($is['legislation'],$policy,$p['effective_on'],$s['day']);
+            $legal=$is['legislation'];if(isset($is['career_finance'])){if(isset($legal['finance']))throw new \DomainException('Ambiguous finance source');$legal['finance']=$is['career_finance'];}
+            $found=self::candidates($legal,$policy,$p['effective_on'],$s['day']);
             // Ambiguity remains unresolved; no arbitrary instrument selection.
             if(count($found)!==1)continue;
             $v=$found[0];$review=hash('sha256',json_encode($v['instrument'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));

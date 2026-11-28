@@ -63,6 +63,7 @@ final class CareerLegislativeAutonomy
         if($policy!=='education-reform'&&!SocialProgramme::isPolicy($policy))return null;
         if($proposal['authorized_on']!==null||$proposal['proposed_on']>=$day||$proposal['effective_on']<=$day)return null;
         $id=self::id($world,$policy,$proposal['proposed_on'],'bill');$b=$l['bills'][$id]??null;
+        if(isset($s['fr_v1'])){require_once __DIR__.'/FrenchCareerProcedures.php';if(FrenchCareerProcedures::blocksBill($s,$id))return null;}
         foreach($l['bills'] as $other)if($other['policy_id']===$policy&&$other['id']!==$id)return null;
         $session=ParliamentaryLifecycle::ordinarySession($day)!==null;
         $pm=self::validMandate($s,$sponsor,'prime-minister',$day,'government.coordinate');
@@ -75,15 +76,30 @@ final class CareerLegislativeAutonomy
         if($b['status']==='draft'){
             if(!$pm||!$session)return null;
             $kind='file';$data=['government_project'=>true,'accelerated'=>false,'joint_opposition'=>false,'filing_certified'=>true];
-        }elseif($b['status']==='navette'){
+        }elseif(isset($s['fr_v1'])&&$b['status']==='navette'&&min($b['readings'])>=2&&$b['cmp']===null){
+            if(!$session||!isset($s['active']['prime-minister']))return null;
+            $agree=($b['last_votes']['assembly']['vote']['passed']??false)&&($b['last_votes']['senate']['vote']['passed']??false);
+            $kind='cmp';$data=['government_request'=>true,'agreed'=>$agree,'version'=>$agree?'standard':null,'text_sha'=>$agree?$sha:null];
+        }elseif(isset($s['fr_v1'])&&$b['status']==='cmp_votes'){
+            if(!$session)return null;$ch=isset($b['cmp_votes']['assembly'])?'senate':'assembly';
+            $kind='cmp_vote';$data=['chamber'=>$ch,'version'=>'standard','text_sha'=>$sha,...self::ballot($world,$id.'-cmp',$ch)];
+        }elseif(isset($s['fr_v1'])&&$b['status']==='final_assembly_available'){
+            if(!$session||!isset($s['active']['prime-minister']))return null;
+            $kind='last_word';$data=['government_request'=>true,'version'=>'standard','text_sha'=>$sha,...self::ballot($world,$id.'-final','assembly')];
+        }elseif($b['status']==='navette'||(isset($s['fr_v1'])&&$b['status']==='post_cmp')){
             $ch=$b['next_chamber'];
-            if(!$session||$b['readings'][$ch]!==0||($ch==='senate'&&!($b['last_votes']['assembly']['vote']['passed']??false)))return null;
+            if(!$session||(!isset($s['fr_v1'])&&($b['readings'][$ch]!==0||($ch==='senate'&&!($b['last_votes']['assembly']['vote']['passed']??false)))))return null;
+            if(isset($s['fr_v1'])&&$b['readings'][$ch]>0){
+                $last=max($b['last_votes']['assembly']['day']??$b['filed_on'],$b['last_votes']['senate']['day']??$b['filed_on']);
+                if($day<self::plus($last,7))return null;
+            }
             $choices=[];
             if($l['career_ordinary']===self::HUMAN_VERSION)$choices=self::seatChoices($s,$b,$ch,$day);
             else foreach($s['active'] as $office=>$mid)if(str_starts_with($office,$ch==='assembly'?'deputy-':'senator-'))return null;
             $from=$ch==='assembly'?$b['filed_on']:$b['last_votes']['assembly']['day'];
-            if($day<self::plus($from,$ch==='assembly'?42:28))return null;
-            $kind='reading';$data=['chamber'=>$ch,'version'=>'standard','text_sha'=>$sha,...self::ballot($world,$id,$ch,$choices),'amendment_certified'=>false,'reading_delay_certified'=>true];
+            if($b['readings'][$ch]===0&&$day<self::plus($from,$ch==='assembly'?42:28))return null;
+            $ballotId=$id.(isset($s['fr_v1'])&&$b['readings'][$ch]>0?'-reading-'.$b['readings'][$ch]:'');
+            $kind='reading';$data=['chamber'=>$ch,'version'=>'standard','text_sha'=>$sha,...self::ballot($world,$ballotId,$ch,$choices),'amendment_certified'=>false,'reading_delay_certified'=>true];
         }elseif($b['status']==='adopted'&&$b['final_version']==='standard'){
             if($b['transmitted_on']===null&&$day>$b['adopted_on']){
                 $kind='transmit';$data=['text_sha'=>$sha];
@@ -98,7 +114,8 @@ final class CareerLegislativeAutonomy
             $kind='publish';$data=['text_sha'=>$sha,'effective_on'=>$proposal['effective_on'],'publication_certified'=>true];
         }
         if($kind===null)return null;
-        $stage=$kind.($kind==='reading'?'-'.$data['chamber']:'');
+        $stage=$kind.(in_array($kind,['reading','cmp_vote'],true)?'-'.$data['chamber']:'');
+        if(isset($s['fr_v1'])&&$kind==='reading'&&$b['readings'][$data['chamber']]>0)$stage.='-'.$b['readings'][$data['chamber']];
         $event=self::id($world,$policy,$proposal['proposed_on'],$stage);
         $e=['world_id'=>$world,'country'=>'FR','day'=>$day,'evidence_id'=>$event,'bill_id'=>$id,'kind'=>$kind,'procedure_certified'=>true,'data'=>$data];
         $r=$sim->legislation('legislation_clerk','legislation_evidence',$e,$event);

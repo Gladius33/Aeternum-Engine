@@ -144,8 +144,17 @@ final class AlphaGateway
                         if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                         return self::ok(201,$cs->createForSession($token,$body['label'],$h['idempotency-key'],$secret,$body['profile']??'institutional',$body['country']??'FR',$body['reference_id']??null,$body['fictional']??null));
                     }
-                    if(preg_match('~^/api/v1/career-worlds/([a-z][a-z0-9_-]{0,63})/(career|characters|admission|members|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity|diplomacy)$~D',$path,$cm)){
+                    if(preg_match('~^/api/v1/career-worlds/([a-z][a-z0-9_-]{0,63})/(career|characters|admission|members|economy|cabinet|policy-proposals|institutions|bills|ordinary-votes|assembly-candidacy|senate-candidacy|parliament-resignation|campaign-activity|diplomacy|constitutional-actions|discretionary-aid)$~D',$path,$cm)){
                         if($session->role($cm[1])===null)throw new AlphaHttpError(404,'not_found');
+                        if($cm[2]==='constitutional-actions'&&$method==='POST'){
+                            if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
+                            return self::ok(200,$cs->constitutionalActForSession($cm[1],$token,$body,$h['idempotency-key']));
+                        }
+                        if($cm[2]==='discretionary-aid'&&$method==='POST'){
+                            if(!isset($h['idempotency-key'],$h['if-match']))throw new AlphaHttpError(428,'precondition_required');
+                            $r=$cs->aidDecisionForSession($cm[1],$token,$body,$h['idempotency-key'],$h['if-match']);
+                            $response=self::ok($r['status'],$r['result']);$response['headers']['ETag']=$r['etag'];return $response;
+                        }
                         if($cm[2]==='diplomacy'){
                             if($method==='GET')return self::ok(200,$cs->diplomacyForSession($cm[1],$token));
                             if($method==='POST'){

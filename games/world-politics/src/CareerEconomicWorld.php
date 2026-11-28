@@ -41,6 +41,15 @@ final class CareerEconomicProposalPrincipal implements PersistentDomesticPolicyA
     public function enactedInstrument(string $world,string $policy):?string{return null;}
     public function clockDay(string $world):string{throw new \DomainException('No clock delegation');}
 }
+/** Narrow authority for new discretionary Ukraine aid, never generic corporate acts. */
+final class CareerEconomicAidPrincipal implements PersistentDomesticPolicyAuthority
+{
+    public function __construct(private readonly \PDO $db,private readonly string $world,private readonly string $mandate){}
+    public function actorId():string{return 'career-aid-'.$this->mandate;}
+    public function allows(string $world,string $ability):bool{return $this->db->inTransaction()&&$world===$this->world&&in_array($ability,['domestic.read','domestic.corporation'],true);}
+    public function enactedInstrument(string $world,string $policy):?string{return null;}
+    public function clockDay(string $world):string{throw new \DomainException('No clock delegation');}
+}
 /** Server-side role obtained only from a verified active career mandate. */
 final class CareerLegislativePrincipal implements InstitutionalActorAuthorizer{
     public function __construct(private readonly \PDO $db,private readonly string $world,private readonly string $mandate,private readonly string $role){}
@@ -69,11 +78,12 @@ final class CareerEconomicWorld
         if($expandedProgramme)$inst->enableCareerOrdinaryLegislation($humanBallots?'career-ordinary-v2':'career-ordinary-v1');
         $put('INSERT INTO wp_institutional_states(world_id,country_code,state_json,state_sha,revision) VALUES(?,?,?,?,0)',[$world,'FR',self::json($inst->snapshot()),$inst->hash()]);
         $dip=new DiplomaticSimulation($world,$day,$bundle->actors);
-        if($careerDiplomacy)$dip->enableDailyReplies();
+        if($careerDiplomacy){$dip->enableDailyReplies();$dip->enableAidBridge();}
         $put('INSERT INTO wp_diplomatic_states(world_id,state_json,state_sha,actor_registry_sha,revision) VALUES(?,?,?,?,0)',[$world,self::json($dip->snapshot()),$dip->hash(),$bundle->actors->hash()]);
         $org=new OrganizationSimulation($world,$day,$bundle->actors,[]);$os=$org->snapshot();
         $put('INSERT INTO wp_organization_states(world_id,state_json,state_sha,actors_sha,charters_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($os),$org->hash(),$os['actors_sha'],$os['charters_sha']]);
         $econ=new WorldEconomicSimulation($world,$day,$bundle->actors,$bundle->references);
+        if($careerDiplomacy)$econ->enableDailyBridge();
         $put('INSERT INTO wp_economic_states(world_id,state_json,state_sha,reference_sha,actor_registry_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($econ->snapshot()),$econ->hash(),$bundle->references->hash(),$bundle->actors->hash()]);
         // The opening macro/debt/demography/service/firm inputs are identical to
         // Investiture. Legacy automatic finance and trade bridges stay off;
@@ -90,6 +100,7 @@ final class CareerEconomicWorld
         }
         foreach(['finance_autonomy','daily_legal_enabled','trade_feedback_enabled','eu_trade_enabled','eu_trade_v2','eu_trade_v3','eu_trade_v4'] as $flag)$c[$flag]=false;
         if($expandedProgramme)$c['daily_legal_enabled']=true;
+        if($careerDiplomacy){$c['trade_feedback_enabled']=true;$c['catalog']+=FinanceBudget::seriesPolicies()+FinanceBudget::correctivePolicies();}
         $dom=PdoDomesticPolicyStore::build($world,$c);
         $put('INSERT INTO wp_domestic_states(world_id,assumptions_json,assumptions_sha,state_json,state_sha,revision) VALUES(?,?,?,?,?,0)',[$world,self::json($c),$dom->assumptionsHash(),self::json($dom->snapshot()),$dom->hash()]);
         $put("UPDATE wp_alpha_worlds SET reference_bundle_sha=? WHERE world_id=? AND scenario='wp-career-v1'",[$sha,$world]);
@@ -141,6 +152,7 @@ final class CareerEconomicWorld
         $careerStore=new PdoCareerInstitutionStore($db,new CareerInstitutionEvidence($secret));
         $careerStore->settleAssemblyElection($world);
         $careerStore->settleSenateElection($world);
+        $careerStore->settleFrenchProcedures($world);
         $careerStore->settleAutomaticCabinet($world,$secret);
         $careerStore->settleProgrammeProposal($world);
         $current=$clock->read($world);return $clock->advance($world,$target,'career-day-'.$target,$current['etag']);

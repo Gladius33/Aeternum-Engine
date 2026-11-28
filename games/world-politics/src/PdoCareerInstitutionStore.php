@@ -129,12 +129,68 @@ final class PdoCareerInstitutionStore
                 }
             }
             $next=CareerInstitutionLedger::apply($s,$e);$receipt=self::receipt($next);
+            if(isset($s['fr_v1'])&&in_array($e['operation'],['fr_procedure','assembly_election'],true))$this->syncFrenchProcedure($world,$s,$next,$e);
             require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::close($this->db,$s,$next);
             $this->query('INSERT INTO wp_career_events(world_id,sequence_no,actor_id,command_id,event_json,signature_sha,previous_sha,event_sha,receipt_json) VALUES(?,?,?,?,?,?,?,?,?)',[$world,$next['sequence'],$e['actor'],$e['command'],CareerInstitutionLedger::json($e),$signature,$s['last_event_sha'],$next['last_event_sha'],CareerInstitutionLedger::json($receipt)]);
             if(in_array($e['operation'],['admit','claim_real_career'],true)){$p=$e['payload'];$this->query('INSERT INTO wp_career_memberships(world_id,account_id,career_id,character_id) VALUES(?,?,?,?)',[$world,$p['account'],$p['career'],$next['careers'][$p['career']]['character']]);}
             $this->query('DELETE FROM wp_career_active_offices WHERE world_id=?',[$world]);
             foreach($next['active'] as $o=>$id){$m=$next['mandates'][$id];$this->query('INSERT INTO wp_career_active_offices(world_id,office_id,mandate_id,career_id,generation) VALUES(?,?,?,?,?)',[$world,$o,$id,$m['career'],$m['generation']]);}
             $this->query('UPDATE wp_career_ledgers SET state_json=?,state_sha=?,sequence_no=? WHERE world_id=?',[CareerInstitutionLedger::json($next),$receipt['state_sha'],$next['sequence'],$world]);return $receipt;
+    }
+    private function syncFrenchProcedure(string $world,array $before,array $after,array $e):void{
+        require_once __DIR__.'/InstitutionalSimulation.php';
+        $r=$this->query("SELECT state_json,state_sha,revision FROM wp_institutional_states WHERE world_id=? AND country_code='FR' FOR UPDATE",[$world])->fetch(\PDO::FETCH_ASSOC);
+        CareerInstitutionLedger::check($r!==false,'Missing French institutional checkpoint');$sim=InstitutionalSimulation::restore(self::decode($r['state_json']));
+        CareerInstitutionLedger::check(hash_equals($r['state_sha'],$sim->hash())&&$sim->snapshot()['day']===$e['day'],'French institutional checkpoint mismatch');
+        if($e['operation']==='fr_procedure'&&($e['payload']['kind']??null)==='engage_49_3'){
+            $bill=$sim->snapshot()['legislation']['bills'][$e['payload']['value']]??null;
+            CareerInstitutionLedger::check($bill!==null&&CareerInstitutionLedger::json($bill)===CareerInstitutionLedger::json($e['payload']['bill_source']),'49.3 source mismatch');
+        }
+        $sim->synchronizeCareerProcedure($before,$after,$e);$sha=$sim->hash();if($sha===$r['state_sha'])return;
+        $revision=(int)$r['revision']+1;$j=json_encode($sim->snapshot(),JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+        $this->query("UPDATE wp_institutional_states SET state_json=?,state_sha=?,revision=? WHERE world_id=? AND country_code='FR'",[$j,$sha,$revision,$world]);
+        $this->query('INSERT INTO wp_institutional_journal(world_id,country_code,revision,actor_id,actor_role,operation,request_sha,before_sha,after_sha,result_json) VALUES(?,?,?,?,?,?,?,?,?,?)',
+            [$world,'FR',$revision,'career-constitutional-clerk','career_constitutional_clerk','career_procedure',CareerInstitutionLedger::digest($e),$r['state_sha'],$sha,
+                CareerInstitutionLedger::json(['career_event_sha'=>$after['last_event_sha'],'kind'=>$e['payload']['kind']??$e['operation']])]);
+    }
+    public function constitutionalActForSession(string $world,string $token,array $p,string $key):array{
+        CareerInstitutionLedger::fields($p,['kind','mandate','generation','value']);
+        CareerInstitutionLedger::check(is_string($p['kind'])&&is_string($p['mandate'])&&is_int($p['generation'])&&($p['value']===null||is_string($p['value']))
+            &&preg_match('/^[A-Za-z0-9_-]{12,100}$/D',$key)===1,'Invalid constitutional command');
+        return $this->tx(function()use($world,$token,$p,$key){
+            require_once __DIR__.'/FrenchCareerProcedures.php';$clock=$this->clock($world);$a=$this->sessionAccount($token);$this->activeAccount($world,$a);$s=$this->replay($world,$this->row($world));
+            $command='fr-procedure-'.substr(hash('sha256',$key),0,40);
+            $old=$this->query('SELECT event_json,receipt_json FROM wp_career_events WHERE world_id=? AND actor_id=? AND command_id=?',[$world,$a,$command])->fetch(\PDO::FETCH_ASSOC);
+            if($old!==false){$e=self::decode($old['event_json']);$payload=$e['payload'];unset($payload['bill_source']);
+                CareerInstitutionLedger::check($e['operation']==='fr_procedure'&&CareerInstitutionLedger::json($payload)===CareerInstitutionLedger::json($p),'Constitutional receipt conflict');return self::decode($old['receipt_json']);}
+            if($p['kind']==='engage_49_3'){
+                $row=$this->query("SELECT state_json,state_sha FROM wp_institutional_states WHERE world_id=? AND country_code='FR' FOR UPDATE",[$world])->fetch(\PDO::FETCH_ASSOC);
+                CareerInstitutionLedger::check($row!==false,'Missing institutional source');$sim=InstitutionalSimulation::restore(self::decode($row['state_json']));
+                CareerInstitutionLedger::check(hash_equals($row['state_sha'],$sim->hash())&&$sim->snapshot()['day']===$clock['committed_day']&&is_string($p['value']),'Institutional source mismatch');
+                $p['bill_source']=$sim->snapshot()['legislation']['bills'][$p['value']]??null;
+            }
+            if($p['kind']==='file_budget'){
+                require_once __DIR__.'/FrenchCareerFinance.php';require_once __DIR__.'/CareerEconomicWorld.php';
+                CareerInstitutionLedger::check(isset($s['fr_v1'])&&CareerInstitutionLedger::allows($s,$a,$p['mandate'],$p['generation'],'government.coordinate',$clock['committed_day'])&&is_string($p['value']),'Finance initiative denied');
+                $option=FrenchCareerFinance::option($s,$clock['committed_day'],$p['value']);
+                $dom=new PdoDomesticPolicyStore($this->db,new CareerEconomicProposalPrincipal($this->db,$world,$p['mandate']));
+                $current=$dom->read($world);
+                $dom->proposeInCareerTransaction($world,['policy_id'=>$option['id'],'effective_day'=>$option['effective_on']],'finance-'.substr(hash('sha256',$key),0,40),$current['etag']);
+            }
+            $e=['world'=>$world,'country'=>'FR','day'=>$clock['committed_day'],'world_revision'=>(int)$clock['revision'],'command'=>$command,'actor'=>$a,'operation'=>'fr_procedure','payload'=>$p];
+            $e['evidence_sha']=FrenchCareerProcedures::digest($e);return $this->applyLocked($e,$this->evidence->sign($e));
+        });
+    }
+    public function settleFrenchProcedures(string $world):void{
+        for($i=0;$i<6;$i++){
+            $done=$this->tx(function()use($world){
+                require_once __DIR__.'/FrenchCareerProcedures.php';$clock=$this->clock($world);$s=$this->replay($world,$this->row($world));$day=$clock['committed_day'];
+                $kind=FrenchCareerProcedures::due($s,$day);if($kind===null)return false;
+                $e=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>(int)$clock['revision'],'command'=>'fr-'.$day.'-'.$kind,'actor'=>'career-constitutional-clerk','operation'=>'fr_procedure','payload'=>['kind'=>$kind]];
+                $e['evidence_sha']=FrenchCareerProcedures::digest($e);$this->applyLocked($e,$this->evidence->sign($e));return true;
+            });if(!$done)return;
+        }
+        throw new \DomainException('Too many constitutional settlements on one day');
     }
     private function sessionAccount(string $token):string{
         CareerInstitutionLedger::check(preg_match('/^[a-f0-9]{64}$/D',$token)===1,'invalid session');
@@ -161,11 +217,13 @@ final class PdoCareerInstitutionStore
         require_once __DIR__.'/CareerAssemblyElection.php';
         require_once __DIR__.'/CareerSenateElection.php';
         require_once __DIR__.'/CareerCampaignActivity.php';
+        require_once __DIR__.'/FrenchCareerProcedures.php';
         return ['world_id'=>$world,'country'=>$s['country'],'day'=>$clock['committed_day'],'revision'=>(int)$clock['revision'],'career'=>$career,'mandates'=>$mandates,'occupied_offices'=>$offices,
             'assembly_election'=>CareerAssemblyElection::view($s,$clock['committed_day'],$career['id']??null),
             'senate_election'=>CareerSenateElection::view($s,$clock['committed_day'],$career['id']??null),
             'parliament_resignation_enabled'=>in_array($s['cabinet_autonomy']??null,[CareerInstitutionLedger::CABINET_V5,CareerInstitutionLedger::CABINET_V6],true),
             'campaign_activity'=>CareerCampaignActivity::view($s,$career['id']??null,$clock['committed_day']),
+            'french_procedures'=>FrenchCareerProcedures::view($s,$clock['committed_day']),
             'appointment_candidates'=>$candidates,'cabinet_autonomy'=>$s['cabinet_autonomy']??'legacy',
             'own_ordinary_votes'=>$ownVotes,
             'institution'=>['state_id'=>$s['state_id'],'regime'=>$s['regime'],'assembly'=>$s['assembly'],'senate'=>$s['senate'],'government'=>$s['government'],'constitution_revision'=>$s['constitution_revision']],
@@ -626,11 +684,14 @@ final class PdoCareerInstitutionStore
         require_once __DIR__.'/CareerEconomicWorld.php';CareerEconomicWorld::seed($this->db,$world,$day,true,true,true);
         $this->seedAutonomousLocked($world,['committed_day'=>$day,'revision'=>0],$secret);
         $this->seedFrenchSupplementLocked($world,['committed_day'=>$day,'revision'=>0],true);
+        require_once __DIR__.'/FrenchCareerProcedures.php';
+        $enable=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'fr-v1-procedures-opening','actor'=>'career-constitutional-clerk','operation'=>'fr_v1_enable','payload'=>['version'=>FrenchCareerProcedures::VERSION]];
+        $enable['evidence_sha']=FrenchCareerProcedures::digest($enable);$this->applyLocked($enable,$this->evidence->sign($enable));
         $e=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'participation-opening-v1','actor'=>'career-participation-clerk','operation'=>'participation_enable','payload'=>['version'=>CareerParticipation::VERSION]];
         $e['evidence_sha']=CareerParticipation::digest($e);$this->applyLocked($e,$this->evidence->sign($e));
         $this->query('INSERT INTO wp_career_public_worlds(world_id) VALUES(?)',[$world]);
         $no=(int)$this->db->lastInsertId();
-        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1');
+        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|fr-career-procedures-v1|aid-trade-v1');
         return ['world_id'=>$world,'universe_no'=>$no];
     }
     private static function seasonEnd():string{
@@ -761,6 +822,16 @@ final class PdoCareerInstitutionStore
             return $dom->proposeInCareerTransaction($world,['policy_id'=>$p['policy_id'],'effective_day'=>$p['effective_day']],$key,$etag);
         });
     }
+    public function aidDecisionForSession(string $world,string $token,array $p,string $key,string $etag):array{
+        CareerInstitutionLedger::fields($p,['mandate','generation','action']);
+        CareerInstitutionLedger::check(is_string($p['mandate'])&&is_int($p['generation'])&&is_string($p['action'])&&isset(UkraineAidPolicy::ACTIONS[$p['action']]),'Invalid discretionary aid action');
+        return $this->tx(function()use($world,$token,$p,$key,$etag){
+            $clock=$this->clock($world);$account=$this->sessionAccount($token);$this->activeAccount($world,$account);$s=$this->replay($world,$this->row($world));
+            CareerInstitutionLedger::check(isset($s['fr_v1'])&&CareerInstitutionLedger::allows($s,$account,$p['mandate'],$p['generation'],'government.coordinate',$clock['committed_day']),'Current PM authority required');
+            require_once __DIR__.'/CareerEconomicWorld.php';
+            return (new PdoDomesticPolicyStore($this->db,new CareerEconomicAidPrincipal($this->db,$world,$p['mandate'])))->aidInCareerTransaction($world,$p['action'],$key,$etag);
+        });
+    }
     public function diplomacyForSession(string $world,string $token,?array $body=null,?string $key=null,?string $etag=null):array{
         return $this->tx(function()use($world,$token,$body,$key,$etag){
             require_once __DIR__.'/CareerDiplomaticPrincipal.php';
@@ -781,7 +852,7 @@ final class PdoCareerInstitutionStore
             $store=new PdoDiplomaticStore($this->db,$bundle->actors,$principal);$r=$store->read($world);$d=$r['state'];
             CareerInstitutionLedger::check($d['day']===$day,'diplomatic publication mismatch');
             $enabled=isset($d['daily_ai']);
-            $actions=['dialogue','humanitarian_assistance','trade_cooperation','treaty_proposal','express_support','express_opposition'];
+            $actions=['dialogue','humanitarian_assistance','trade_cooperation','treaty_proposal','express_support','express_opposition',...(isset($s['fr_v1'])?['sanctions_proposal']:[])];
             if($body===null){
                 $offers=array_values(array_filter($d['proposals'],fn($p)=>$p['from']==='state_fr'||$p['to']==='state_fr'));
                 usort($offers,fn($a,$b)=>strcmp($b['created_on'],$a['created_on'])?:strcmp($a['id'],$b['id']));

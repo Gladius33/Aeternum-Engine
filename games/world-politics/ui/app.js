@@ -20,7 +20,7 @@ async function request(path,method='GET',body,etag){
  if(!response.ok){if(response.status===401&&token)reset();throw Error(errText[response.status]||'Erreur HTTP '+response.status);}
  return response.json();
 }
-function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','global-competition','career-diplomacy','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
+function reset(){token=null;world=null;universe=null;page=1;internationalMode=false;internationalNo=null;internationalPage=1;$('international-lobby').hidden=true;$('international-dashboard').hidden=true;$('game').hidden=true;$('auth').hidden=false;$('dashboard').hidden=true;$('lobby').hidden=false;for(const id of ['career','offices','cabinet','economy','policies','propose','laws','submit-bill','ranking','global-competition','career-diplomacy','french-procedures','worlds','countries','international-own','international-actions','international-diplomacy','international-incoming','international-history','international-observations','international-trade','international-roster','international-ranking','international-worlds','international-choice','international-country'])clear($(id));}
 async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){say(e.message||'Erreur de communication.');}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 async function login(register=false){const username=$('username').value,password=$('password').value;if(register)await request('/accounts','POST',{username,password,invite:$('invite').value});const r=await request('/sessions','POST',{username,password});token=r.access_token;$('password').value='';$('invite').value='';$('auth').hidden=true;$('game').hidden=false;await lobby();}
 $('auth-form').addEventListener('submit',e=>{e.preventDefault();run(()=>login());});
@@ -99,7 +99,17 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  if(pres&&!c.occupied_offices.some(o=>o.office==='prime-minister')&&available.length){const s=select($('cabinet'),'Nommer un Premier ministre',available);button($('cabinet'),'Nommer',()=>cabinetAction('appoint_pm',pres,s.value));}
  if(pm){if(available.length){const s=select($('cabinet'),'Ministre proposé',available);const p=select($('cabinet'),'Portefeuille',Object.keys(labels).filter(k=>!['president','prime-minister'].includes(k)).map(k=>[k,labels[k]]));button($('cabinet'),'Proposer la nomination',()=>cabinetAction('propose_minister',pm,s.value,p.value));}button($('cabinet'),'Présenter la démission',async()=>{if(confirm('Présenter la démission du gouvernement ?'))await cabinetAction('resign_pm',pm);});}
  if(pres)for(const p of c.appointment_proposals)button($('cabinet'),'Confirmer '+p.portfolio+' — '+((c.appointment_candidates||[]).find(a=>a.career_id===p.target)?.name||p.target),()=>cabinetAction('confirm_minister',pres,null,null,p.id));
- const d=e.domestic.state,last=d.days.at(-1);line($('economy'),'Trésorerie (centimes EUR)',d.balance);if(last?.macro){line($('economy'),'Chômage',last.macro.unemployment_bps===undefined?'Non disponible':(last.macro.unemployment_bps/100).toFixed(2)+' %');line($('economy'),'Production réelle (base 100)',last.macro.real_output_index_bps===undefined?'Non disponible':(last.macro.real_output_index_bps/100).toFixed(2));}
+ const d=e.domestic.state,last=d.days.at(-1);
+ const euros=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+ line($('economy'),'Trésorerie',Number.isFinite(d.balance)?euros.format(d.balance/100):'Non disponible');
+ if(last?.treasury){line($('economy'),'Dette publique simulée',euros.format(last.treasury.debt/100));line($('economy'),'Intérêts du jour',euros.format(last.treasury.interest/100));}
+ if(last?.ukraine_aid){const a=last.ukraine_aid;line($('economy'),'Aide discrétionnaire à l’Ukraine',(a.discretionary_rate_bps/100).toFixed(0)+' %');line($('economy'),'Économies cumulées projetées',euros.format(a.cumulative_planned_savings_minor/100));}
+ if(c.french_procedures&&pm){
+  const aid=select($('economy'),'Nouveaux engagements bilatéraux discrétionnaires',[['ukraine-aid-stop','Suspendre'],['ukraine-aid-reduce','Réduire de moitié'],['ukraine-aid-maintain','Maintenir'],['ukraine-aid-increase','Augmenter de 50 %'],['ukraine-aid-resume','Reprendre']]);
+  button($('economy'),'Décider de l’aide discrétionnaire',async()=>{if(!confirm('Les obligations antérieures et européennes restent inchangées. Confirmer ?'))return;await request(path+'/discretionary-aid','POST',{mandate:pm.id,generation:pm.generation,action:aid.value},e.domestic.etag);await dashboard();});
+ }
+ renderFrenchProcedures(c,i,own,path,euros);
+if(last?.macro){line($('economy'),'Chômage',last.macro.unemployment_bps===undefined?'Non disponible':(last.macro.unemployment_bps/100).toFixed(2)+' %');line($('economy'),'Production réelle (base 100)',last.macro.real_output_index_bps===undefined?'Non disponible':(last.macro.real_output_index_bps/100).toFixed(2));}
  for(const s of e.score_preview?.series||[]){line($('economy'),'Score provisoire',s.score);line($('economy'),'Jours au pouvoir',s.tenure_days);}
  for(const [id,p] of Object.entries(d.policies))line($('policies'),id,p.authorized_on?'Autorisé le '+p.authorized_on+' · effet '+p.effective_on:'Proposé · effet prévu '+p.effective_on+' · non autorisé');
  const opts=ch.fictional_objective_options.filter(p=>!Object.hasOwn(d.policies,p.id)&&(pm||(p.portfolio&&own('ministry.'+p.portfolio+'.propose'))));
@@ -116,6 +126,59 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  for(const b of Object.values(i.state.bills||{}))line($('laws'),b.title||b.id,b.status);
  const mp=pm||own('assembly.propose')||own('senate.propose');if(mp){const input=el('input');input.maxLength=120;input.placeholder='Titre du texte';$('submit-bill').append(input);button($('submit-bill'),'Soumettre un texte',async()=>{await request(path+'/bills','POST',{mandate:mp.id,generation:mp.generation,title:input.value},i.etag);await dashboard();});}
  await careerDiplomacy(c);await cohorts();say('État publié au '+c.day+'.');
+}
+function renderFrenchProcedures(c,i,own,path,euros){
+ const panel=$('french-procedures');clear(panel);const v=c.french_procedures;
+ if(!v){line(panel,'Édition','Ancienne sauvegarde : procédures supplémentaires non activées.');return;}
+ const pres=own('president.request_dissolution'),revPres=own('president.request_revision'),pm=own('government.coordinate'),dep=own('assembly.vote'),sen=own('senate.vote');
+ const act=(m,kind,value=null)=>request(path+'/constitutional-actions','POST',{kind,mandate:m.id,generation:m.generation,value}).then(dashboard);
+ const d=v.dissolution;
+ line(panel,'Assemblée nationale',c.institution.assembly==='dissolved'?'Dissoute':'En fonctions');
+ line(panel,'Prochaine élection',v.next_assembly);
+ line(panel,'Mandats présidentiels',v.rules.term_limit===null?'Limite supprimée après révision':v.rules.term_limit+' mandats consécutifs');
+ line(panel,'Durée du prochain mandat',v.rules.next_term_years+' ans');
+ if(d)line(panel,'Dissolution',d.status+' · '+d.requested_on);
+ if(pres&&c.institution.assembly==='active'){
+  if(!d||!['requested','consulted'].includes(d.status))button(panel,'Demander les consultations préalables à la dissolution',()=>act(pres,'request_dissolution'));
+  else if(d.mandate===pres.id){
+   if(d.status==='consulted')button(panel,'Prononcer la dissolution',async()=>{if(confirm('Mettre fin aux mandats des députés et convoquer des élections anticipées ?'))await act(pres,'confirm_dissolution');});
+   button(panel,'Abandonner la demande',()=>act(pres,'cancel_dissolution'));
+  }
+ }
+ const motion=v.pending_motion;
+ if(motion)line(panel,'Responsabilité du gouvernement',motion.status+' · échéance '+motion.resolve_on);
+ if(dep&&v.session&&c.institution.assembly==='active'&&(!motion||motion.status==='await_motion'))button(panel,'Déposer une motion de censure',()=>act(dep,'file_censure'));
+ if(dep&&motion?.status==='filed'&&!Object.hasOwn(motion.votes,dep.id)){
+  const choice=select(panel,'Vote de censure',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter la motion',()=>act(dep,'vote_censure',choice.value));
+ }
+ if(pm&&v.session&&!motion&&!Object.hasOwn(v.engaged_sessions,v.session.id)&&c.institution.assembly==='active'){
+  const bills=Object.values(i.state.legislation?.bills||{}).filter(b=>b.status==='navette'&&b.next_chamber==='assembly'&&b.readings.assembly===0&&((Date.parse(c.day)-Date.parse(b.filed_on))/86400000)>=42);
+  if(bills.length){const b=select(panel,'Texte ordinaire éligible au 49.3',bills.map(b=>[b.id,b.policy_id]));button(panel,'Engager la responsabilité du gouvernement',()=>act(pm,'engage_49_3',b.value));}
+ }
+ for(const m of v.recent_motions.filter(m=>m.resolved_on))line(panel,'Motion du '+(m.filed_on||m.engaged_on),m.status+' · '+(m.votes_for??'Non votée')+' voix favorables');
+ const r=v.revision;
+ if(r)line(panel,'Révision constitutionnelle',r.template+' · '+r.stage+' · '+r.next_on);
+ const initiator=pm||dep||sen;
+ if(initiator&&(!r||['rejected','effective','withdrawn'].includes(r.stage))){
+  const choice=select(panel,'Révision constitutionnelle',[['remove-presidential-term-limit','Supprimer la limite des mandats consécutifs'],['presidential-seven-year-referendum','Septennat pour le prochain mandat']]);
+  button(panel,'Engager la procédure de l’article 89',()=>act(initiator,'request_revision',choice.value));
+ }
+ if(revPres&&r?.stage==='await_president')button(panel,'Déposer le projet proposé par le Premier ministre',()=>act(revPres,'approve_revision'));
+ if(revPres&&r?.stage==='await_referendum')button(panel,'Soumettre le texte au référendum',()=>act(revPres,'choose_referendum'));
+ const member=r?.stage==='assembly'?dep:r?.stage==='senate'?sen:null;
+ if(member&&!Object.hasOwn(r.votes,member.id)){
+  const choice=select(panel,'Vote constitutionnel',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter le texte identique',()=>act(member,'vote_revision',choice.value));
+ }
+ const finance=v.finance;
+ if(finance){
+  line(panel,'Budget annuel','Catalogue limité de variations de crédits, scénario non calibré. Le budget hérité reste le socle en l’absence de loi.');
+  if(pm&&finance.options.length){const b=select(panel,'Projet de loi de finances',finance.options.map(x=>[x.id,x.id+' · '+euros.format(x.daily_expense_delta_minor*x.duration_days/100)]));button(panel,'Déposer le projet de budget',()=>act(pm,'file_budget',b.value));}
+  for(const b of finance.bills)line(panel,b.policy_id,b.status+' · '+(b.effective_on||'Non applicable'));
+  const flow=finance.flow, m=flow?.stage==='senate'?sen:['assembly','final'].includes(flow?.stage)?dep:null;
+  if(flow)line(panel,'Étape budgétaire',flow.stage+' · '+flow.next_on);
+  if(m&&!Object.hasOwn(flow.votes[flow.stage]||{},m.id)){const vote=select(panel,'Vote budgétaire',[['yes','Pour'],['no','Contre'],['abstain','Abstention']]);button(panel,'Voter le budget',()=>act(m,'vote_budget',vote.value));}
+ }
+ line(panel,'Modélisation','Consultations et votes fictifs ; délais arrondis au jour ; aucune prévision réelle.');
 }
 async function careerDiplomacy(c){
  const panel=$('career-diplomacy');clear(panel);

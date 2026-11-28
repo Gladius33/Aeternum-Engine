@@ -91,6 +91,66 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /career-worlds/{worldId}/constitutional-actions:
+    post:
+      summary: Mandate-bound French career constitutional and financial acts
+      parameters:
+        - in: path
+          name: worldId
+          required: true
+          schema: {type: string}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, mandate, generation, value]
+              properties:
+                kind: {type: string, enum: [request_dissolution, confirm_dissolution, cancel_dissolution, engage_49_3, file_censure, vote_censure, request_revision, approve_revision, choose_referendum, vote_revision, file_budget, vote_budget]}
+                mandate: {type: string}
+                generation: {type: integer, minimum: 1}
+                value: {type: [string, 'null']}
+      responses:
+        '200': {description: Signed procedural event receipt}
+        '409': {description: Conditions, mandate or receipt conflict}
+        '428': {description: Missing command key}
+  /career-worlds/{worldId}/discretionary-aid:
+    post:
+      summary: Current prime minister decision on new discretionary Ukraine aid
+      parameters:
+        - in: path
+          name: worldId
+          required: true
+          schema: {type: string}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+        - in: header
+          name: If-Match
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mandate, generation, action]
+              properties:
+                mandate: {type: string}
+                generation: {type: integer, minimum: 1}
+                action: {type: string, enum: [ukraine-aid-stop, ukraine-aid-reduce, ukraine-aid-maintain, ukraine-aid-increase, ukraine-aid-resume]}
+      responses:
+        '200': {description: Scenario decision recorded}
+        '409': {description: Stale or unauthorized command}
   /career-worlds/{worldId}/diplomacy:
     get:
       summary: Committed French career diplomacy, own mandates and nonbinding offers
