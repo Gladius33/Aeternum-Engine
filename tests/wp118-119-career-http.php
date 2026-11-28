@@ -288,6 +288,9 @@ ck($sch->tick($pw)['day']==='2027-05-15','one human public world ticks autonomou
 ck($sch->tick($pw)['status']==='not_due','public clock cannot double tick');
 $shared=req('GET',$pp.'/economy',null,$etoken);
 ck($shared['status']===200&&$shared['body']['fiscal_qualification']['historical_social_2025']['consolidated_robss_fsv']['balance_million_eur']===-21572,'Fiscal source view on real career HTTP');
+$audit=$shared['body']['programme_impact_audit'];
+ck($audit['points_reported']===50&&$audit['day']===$shared['body']['day']&&!$audit['candidate_admission_granted']&&!$audit['changes_world_state'],'Committed programme observation HTTP coverage');
+ck($audit['indicators']['trade_effective']===0&&$audit['indicators']['eu_decisions']===0&&$audit['indicators']['foreign_replies']!==null,'Pending proposals are not effective restrictions');
 $trade=$shared['body']['economy']['state'];
 ck($trade['daily_bridge']==='fr-eu-restrictive-measures-v1'&&$trade['eu_trade_decisions']===[],'EU edition pinned, no premature decision');
 $sanction=array_values(array_filter($trade['policies'],fn($p)=>$p['from']==='state_fr'&&$p['to']==='state_de'&&str_starts_with($p['id'],'daily-bridge-')));

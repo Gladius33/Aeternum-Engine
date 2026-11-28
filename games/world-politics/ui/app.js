@@ -113,6 +113,26 @@ async function dashboard(){const path=prefix();const [c,e,i,ch]=await Promise.al
  if(pres)for(const p of c.appointment_proposals)button($('cabinet'),'Confirmer '+p.portfolio+' — '+((c.appointment_candidates||[]).find(a=>a.career_id===p.target)?.name||p.target),()=>cabinetAction('confirm_minister',pres,null,null,p.id));
  const euros=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
  const d=e.domestic.state,last=d.days.at(-1);
+ const audit=e.programme_impact_audit;
+ if(audit){
+  const section=el('details');section.append(el('summary','Audit de couverture et conséquences — '+audit.points_reported+' points'));
+  line(section,'Jour observé',audit.day);
+  line(section,'Limite','Indicateurs communs, aucune causalité spécifique déduite et aucune admission de candidat.');
+  const states={no_executable_mapping:'Pas de mesure exécutable validée',partial_proxy_active:'Mesure partielle active',not_proposed:'Non proposée',pending_legal_authorization:'Autorisation en attente',authorized_not_active:'Autorisée, non active'};
+  const keys={constitution:'Révision constitutionnelle',assembly:'Assemblée',government:'Gouvernement',deputy_count:'Députés actifs',currency:'Devise',cash:'Trésorerie (centimes)',public_revenue:'Recettes (centimes)',public_expense:'Dépenses (centimes)',worker_pressure:'Pression actifs',retired_pressure:'Pression retraités',gdp:'PIB réel (centimes)',debt:'Dette (centimes)',interest:'Intérêts (centimes)',price_index:'Indice des prix',unemployment:'Chômage (points de base)',population:'Population',service_funding:'Financement des services (pb)',health_unserved:'Demande hospitalière non satisfaite',school_unserved:'Élèves non servis',pensions:'Retraités (proxy)',wage_regime:'Régime salarial',wage_floor:'Minimum net (centimes)',firm_capacity:'Capacité des entreprises (pb)',industrial_investment:'Investissement industriel (centimes)',public_equity:'Participations publiques (centimes)',finance_bills:'Projets de finances',defense_budget_bills:'Projets défense',social_budget_bills:'Projets sociaux',foreign_replies:'Réponses étrangères aux propositions françaises',foreign_pending:'Propositions en attente',eu_decisions:'Décisions européennes',trade_effective:'Restrictions commerciales actives'};
+  for(const d of ['programme','manifesto']){
+   const sub=el('details');sub.append(el('summary',d==='programme'?'Programme : 25 points':'Manifeste : 25 points'));
+   for(const p of audit.points.filter(x=>x.document===d)){
+    const item=el('details');item.append(el('summary',p.point+' · '+p.domain+' — '+(states[p.implementation_state]||'Non vérifié')));
+    if(p.rights_review_required)line(item,'Contrôle','Examen indépendant des droits et de la Constitution requis.');
+    for(const k of p.indicators)line(item,keys[k]||k,typeof audit.indicators[k]==='number'?audit.indicators[k].toLocaleString('fr-FR'):audit.indicators[k]);
+    for(const k of p.missing_indicators)line(item,keys[k]||k,'Non simulé / non disponible');
+    sub.append(item);
+   }
+   section.append(sub);
+  }
+  $('economy').append(section);
+ }
  const fq=e.fiscal_qualification;
  if(fq){
   const a=fq.historical_apu_2025,ss=fq.historical_social_2025.consolidated_robss_fsv;
