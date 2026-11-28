@@ -367,7 +367,8 @@ final class CareerInstitutionLedger
         $candidates=[];foreach($s['careers'] as $id=>$c)if($ai($c)&&!isset($occupied[$id])&&$c['admitted_on']<=$day)$candidates[]=$id;
         sort($candidates,SORT_STRING);
         $pm=$s['active']['prime-minister']??null;
-        if($pm===null)return $presAI&&$candidates!==[]?['kind'=>'appoint_pm','mandate'=>$pres,'generation'=>$p['generation'],'target'=>$candidates[0],'portfolio'=>null,'proposal'=>null]:null;
+        if($pm===null){if(isset($s['fr_v1'])){require_once __DIR__.'/FrenchCareerProcedures.php';if(!FrenchCareerProcedures::automaticAppointmentAllowed($s,$day))return null;}
+            return $presAI&&$candidates!==[]?['kind'=>'appoint_pm','mandate'=>$pres,'generation'=>$p['generation'],'target'=>$candidates[0],'portfolio'=>null,'proposal'=>null]:null;}
         $m=$s['mandates'][$pm];
         if(!$valid($m,'government.propose_ministers'))return null;
         $pending=[];$reserved=[];
@@ -507,8 +508,10 @@ final class CareerInstitutionLedger
             require_once __DIR__.'/FrenchCareerProcedures.php';FrenchCareerProcedures::enable($s,$e);
         }elseif($op==='fr_procedure'){
             require_once __DIR__.'/FrenchCareerProcedures.php';$out=FrenchCareerProcedures::apply($s,$e);
-            foreach($out['close'] as $office)self::close($s,$office,$day,$out['reason']);
-            if(in_array($out['reason'],['censure','resignation'],true))$s['government']='vacant';
+            $outgoing=[];foreach($out['close'] as $office){$outgoing[$office]=$s['active'][$office];self::close($s,$office,$day,$out['reason']);}
+            if(in_array($out['reason'],['censure','resignation'],true)){
+                $s['government']='vacant';FrenchCareerProcedures::beginCaretaker($s,$outgoing,$day,$out['reason']);
+            }
         }elseif($op==='campaign_activity'){
             require_once __DIR__.'/CareerCampaignActivity.php';
             CareerCampaignActivity::apply($s,$e);
@@ -585,7 +588,7 @@ final class CareerInstitutionLedger
             self::fields($p,['reason','close','grants']);
             self::check(in_array($p['reason'],['election','renewal','succession','appointment','reshuffle','resignation','censure','expiry'],true)&&array_is_list($p['close'])&&array_is_list($p['grants'])&&count($p['close'])<=1000&&count($p['grants'])<=1000&&count($p['close'])+count($p['grants'])>0,'transition shape');
             self::check(count(array_unique($p['close']))===count($p['close']),'duplicate closure');
-            $previous=[];foreach($p['close'] as $office){self::office($office);$previous[$office]=self::close($s,$office,$day,$p['reason']);}
+            $previous=[];$outgoing=[];foreach($p['close'] as $office){self::office($office);$outgoing[$office]=$s['active'][$office]??null;$previous[$office]=self::close($s,$office,$day,$p['reason']);}
             if(isset($previous['prime-minister']))foreach($s['active'] as $office=>$mid)self::check(self::office($office)['kind']!=='minister','cabinet closure incomplete');
             $grants=$p['grants'];usort($grants,fn($a,$b)=>(($a['office']==='prime-minister'?0:1)<=>($b['office']==='prime-minister'?0:1))?:strcmp($a['office'],$b['office']));
             if(in_array($p['reason'],['resignation','censure','expiry'],true))self::check($grants===[],'closure only');
@@ -598,6 +601,12 @@ final class CareerInstitutionLedger
             if($p['reason']==='censure')self::check(isset($previous['prime-minister'])&&count(array_filter(array_keys($previous),fn($o)=>!in_array(self::office($o)['kind'],['pm','minister'],true)))===0,'censure scope');
             if($p['reason']==='renewal')self::check(count($previous)===1&&isset($previous['president'])&&count($grants)===1&&$grants[0]['office']==='president','renewal scope');
             $s['government']=isset($s['active']['prime-minister'])?'in_office':'vacant';
+            if(isset($s['fr_v1'])){
+                require_once __DIR__.'/FrenchCareerProcedures.php';
+                if(isset($s['active']['prime-minister']))FrenchCareerProcedures::endCaretaker($s);
+                elseif(isset($outgoing['prime-minister']))FrenchCareerProcedures::beginCaretaker($s,array_filter($outgoing,fn($id,$office)=>$office==='prime-minister'||str_starts_with($office,'minister-'),ARRAY_FILTER_USE_BOTH),$day,$p['reason']);
+                elseif(isset($s['fr_v1']['caretaker']))$s['government']='caretaker';
+            }
         }elseif($op==='dissolve_assembly'){
             self::fields($p,['presidential_mandate']);$mid=$s['active']['president']??null;
             self::check($s['assembly']==='active'&&$mid!==null&&$mid===$p['presidential_mandate']&&!$s['mandates'][$mid]['interim']&&$day<$s['mandates'][$mid]['expires'],'only incumbent president, not interim');

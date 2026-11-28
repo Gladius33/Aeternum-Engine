@@ -685,13 +685,13 @@ final class PdoCareerInstitutionStore
         $this->seedAutonomousLocked($world,['committed_day'=>$day,'revision'=>0],$secret);
         $this->seedFrenchSupplementLocked($world,['committed_day'=>$day,'revision'=>0],true);
         require_once __DIR__.'/FrenchCareerProcedures.php';
-        $enable=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'fr-v1-procedures-opening','actor'=>'career-constitutional-clerk','operation'=>'fr_v1_enable','payload'=>['version'=>FrenchCareerProcedures::VERSION]];
+        $enable=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'fr-v1-procedures-opening','actor'=>'career-constitutional-clerk','operation'=>'fr_v1_enable','payload'=>['version'=>FrenchCareerProcedures::CONTINUITY_VERSION]];
         $enable['evidence_sha']=FrenchCareerProcedures::digest($enable);$this->applyLocked($enable,$this->evidence->sign($enable));
         $e=['world'=>$world,'country'=>'FR','day'=>$day,'world_revision'=>0,'command'=>'participation-opening-v1','actor'=>'career-participation-clerk','operation'=>'participation_enable','payload'=>['version'=>CareerParticipation::VERSION]];
         $e['evidence_sha']=CareerParticipation::digest($e);$this->applyLocked($e,$this->evidence->sign($e));
         $this->query('INSERT INTO wp_career_public_worlds(world_id) VALUES(?)',[$world]);
         $no=(int)$this->db->lastInsertId();
-        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|fr-career-procedures-v1|aid-trade-v1');
+        require_once __DIR__.'/CareerScorePublication.php';CareerScorePublication::seed($this->db,$world,CareerInstitutionLedger::CABINET_V6.'|career-ordinary-v2|career-diplomacy-v1|'.FrenchCareerProcedures::CONTINUITY_VERSION.'|aid-trade-v1');
         return ['world_id'=>$world,'universe_no'=>$no];
     }
     private static function seasonEnd():string{

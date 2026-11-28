@@ -12,6 +12,7 @@ require_once __DIR__.'/FrenchCareerFinance.php';
 final class FrenchCareerProcedures
 {
     public const VERSION='fr-career-procedures-v1';
+    public const CONTINUITY_VERSION='fr-career-procedures-v2';
     public const TEMPLATES=['remove-presidential-term-limit','presidential-seven-year-referendum'];
     private static function check(bool $ok,string $why):void{CareerInstitutionLedger::check($ok,$why);}
     public static function shift(string $day,int $n):string{return (new \DateTimeImmutable($day))->modify(($n>=0?'+':'').$n.' days')->format('Y-m-d');}
@@ -21,10 +22,36 @@ final class FrenchCareerProcedures
     public static function enable(array &$s,array $e):void{
         CareerInstitutionLedger::fields($e['payload'],['version']);
         self::check($s['country']==='FR'&&$s['mode']==='career'&&!isset($s['fr_v1'])&&$s['active']===[]&&$e['day']===CareerScoreContract::START
-            &&$e['actor']==='career-constitutional-clerk'&&$e['payload']['version']===self::VERSION&&$e['evidence_sha']===self::digest($e),'French procedure pin');
-        $s['fr_v1']=['version'=>self::VERSION,'next_assembly'=>'2029-06-10','early_election'=>null,'last_early_election'=>'2024-07-07',
+            &&$e['actor']==='career-constitutional-clerk'&&in_array($e['payload']['version'],[self::VERSION,self::CONTINUITY_VERSION],true)&&$e['evidence_sha']===self::digest($e),'French procedure pin');
+        $s['fr_v1']=['version'=>$e['payload']['version'],'next_assembly'=>'2029-06-10','early_election'=>null,'last_early_election'=>'2024-07-07',
             'dissolution'=>null,'pending_motion'=>null,'motions'=>[],'engaged_sessions'=>[],'finance_json'=>FrenchCareerFinance::initial(),
             'revision_json'=>self::encode((new ConstitutionalRevision($s['world'],$e['day']))->snapshot()),'revision'=>null];
+    }
+    public static function continuityEnabled(array $s):bool{return ($s['fr_v1']['version']??null)===self::CONTINUITY_VERSION;}
+    /** Outgoing cabinet is retained as a documentary caretaker record, not as
+     * an active mandate or authority to introduce new policies. */
+    public static function beginCaretaker(array &$s,array $outgoing,string $day,string $reason):void{
+        if(!self::continuityEnabled($s)||!isset($outgoing['prime-minister']))return;
+        $s['fr_v1']['caretaker']=['started_on'=>$day,'reason'=>$reason,'outgoing_offices'=>$outgoing,
+            'routine_continuity_only'=>true,'new_policy_authority'=>false,'automatic_consultation_until'=>self::shift($day,3)];
+        $s['government']='caretaker';
+    }
+    public static function endCaretaker(array &$s):void{
+        if(self::continuityEnabled($s)&&isset($s['active']['prime-minister']))unset($s['fr_v1']['caretaker']);
+    }
+    public static function automaticAppointmentAllowed(array $s,string $day):bool{
+        return !self::continuityEnabled($s)||$day>=($s['fr_v1']['caretaker']['automatic_consultation_until']??$day);
+    }
+    public static function supportView(array $s,string $day):?array{
+        if(!self::continuityEnabled($s))return null;
+        $pm=$s['active']['prime-minister']??null;$entries=[];$counts=['support'=>0,'oppose'=>0,'withdraw'=>0];
+        foreach($s['active'] as $office=>$mid){
+            if(!str_starts_with($office,'deputy-')||$s['mandates'][$mid]['expires']<=$day)continue;
+            $e=$s['fr_v1']['support'][$mid]??null;
+            if($e===null||$pm===null||$e['pm']!==$pm)continue;
+            $counts[$e['position']]++;$entries[$mid]=$e['position'];
+        }
+        return ['pm_mandate'=>$pm,'positions'=>$entries,'counts'=>$counts,'binding_vote'=>false,'unrepresented_seats_inferred'=>false];
     }
     private static function president(array $s,string $day):?array{
         $m=$s['mandates'][$s['active']['president']??'']??null;
@@ -170,6 +197,11 @@ final class FrenchCareerProcedures
         $pending=self::pending($v);$confidencePending=($v['confidence']['status']??null)==='pending';
         if($confidencePending)self::check(!in_array($kind,['request_dissolution','confirm_dissolution','engage_49_3','file_censure'],true),'Confidence proceeding pending');
         switch($kind){
+            case 'declare_support':
+                self::check(self::continuityEnabled($s)&&$deputy&&$s['assembly']==='active'&&isset($s['active']['prime-minister'])&&in_array($value,['support','oppose','withdraw'],true),'Parliamentary support declaration unavailable');
+                $pmId=$s['active']['prime-minister'];$previous=$v['support'][$mid]??null;
+                self::check($previous===null||$previous['pm']!==$pmId||$previous['position']!==$value,'Unchanged parliamentary support');
+                $v['support'][$mid]=['pm'=>$pmId,'position'=>$value,'day'=>$day];break;
             case 'request_confidence':
                 self::check($value===null&&$has('government.request_confidence')&&$s['assembly']==='active'&&$pending===null&&!$confidencePending&&
                     !in_array($v['dissolution']['status']??null,['requested','consulted'],true)&&self::shift($day,3)<self::end()&&
@@ -258,6 +290,6 @@ final class FrenchCareerProcedures
         return ['version'=>self::VERSION,'classification'=>'fictional_day_level_procedures','dissolution'=>$v['dissolution'],'next_assembly'=>$v['next_assembly'],
             'early_election'=>$v['early_election'],'last_early_election'=>$v['last_early_election'],'pending_motion'=>self::pending($v),
             'recent_motions'=>array_slice(array_values($v['motions']),-10),'engaged_sessions'=>$v['engaged_sessions'],'session'=>ParliamentaryLifecycle::ordinarySession($day),
-            'confidence'=>$v['confidence']??null,'congress_available'=>self::congressAllowed($v,$day),'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
+            'caretaker'=>$v['caretaker']??null,'parliamentary_support'=>self::supportView($s,$day),'confidence'=>$v['confidence']??null,'congress_available'=>self::congressAllowed($v,$day),'revision'=>$v['revision'],'revision_procedures'=>array_values($r['procedures']),'revision_templates'=>self::TEMPLATES,'rules'=>$s['constitution_rules'],'finance'=>FrenchCareerFinance::view($s,$day)];
     }
 }

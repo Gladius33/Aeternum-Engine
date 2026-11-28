@@ -145,6 +145,12 @@ function renderFrenchProcedures(c,i,own,path,euros){
    button(panel,'Abandonner la demande',()=>act(pres,'cancel_dissolution'));
   }
  }
+ if(v.caretaker)line(panel,'Gouvernement démissionnaire','Affaires courantes uniquement depuis le '+v.caretaker.started_on+' ; aucun nouveau pouvoir politique pour les mandats sortants.');
+ const support=v.parliamentary_support;
+ if(support?.pm_mandate){
+  line(panel,'Déclarations de soutien parlementaire',support.counts.support+' soutien(s) · '+support.counts.oppose+' opposition(s) · déclarations non contraignantes, sans extrapolation aux sièges non représentés.');
+  if(dep&&c.institution.assembly==='active'){const sp=select(panel,'Position à l’égard du gouvernement',[['support','Soutien'],['oppose','Opposition'],['withdraw','Retirer la position']]);button(panel,'Déclarer la position',()=>act(dep,'declare_support',sp.value));}
+ }
  const confidence=v.confidence;
  if(confidence)line(panel,'Confiance (49.1)',confidence.status+' · '+confidence.resolve_on);
  if(own('government.request_confidence')&&v.session&&c.institution.assembly==='active'&&!v.pending_motion&&confidence?.status!=='pending')button(panel,'Poser la question de confiance',()=>act(own('government.request_confidence'),'request_confidence'));

@@ -69,4 +69,38 @@ $act($s,$day,'p','choose_congress');$act($s,'2027-06-18','dep','vote_congress','
 $auto($s,'2027-07-17');$r=json_decode($s['fr_v1']['revision_json'],true,64,JSON_THROW_ON_ERROR)['procedures']['congress-test'];$ballot=$r['final_vote'];
 ck134($r['route']==='congress'&&$ballot['threshold']===intdiv(3*$ballot['expressed']+4,5)&&$s['constitution_rules']['term_limit']===2,'Congress three fifths; no effect before publication');
 if($r['status']==='adopted'){$auto($s,'2027-07-18');ck134($s['constitution_rules']['term_limit']===null,'Congress adopted text published');}
+// A separate opening edition pins continuity; historical v1 journals are unchanged.
+$new=L::initial('world-fr-v2-test','FR','career','2027-05-14');$new['cabinet_autonomy']=L::CABINET_V6;
+P::enable($new,event134($new,'2027-05-14','career-constitutional-clerk',['version'=>P::CONTINUITY_VERSION],'fr_v1_enable'));
+foreach(['careers','active','mandates'] as $k)$new[$k]=$original[$k];
+foreach($new['mandates'] as &$m)$m['series']=null;unset($m);
+$new['government']='in_office';
+$act($new,'2027-06-17','dep','declare_support','support');
+ck134(P::supportView($new,'2027-06-17')['counts']['support']===1,'Individual parliamentary declaration');
+try{$act($new,'2027-06-17','pm','declare_support','support');throw new RuntimeException('Non-deputy declaration');}catch(DomainException $expected){}
+$act($new,'2027-06-18','dep','declare_support','oppose');
+ck134(P::supportView($new,'2027-06-18')['counts']['support']===0&&P::supportView($new,'2027-06-18')['counts']['oppose']===1,'Position replacement not double counted');
+$event=event134($new,'2027-06-19','acct-pm',['kind'=>'present_resignation','mandate'=>'m-pm','generation'=>1,'value'=>null]);
+$after=L::apply($new,$event);
+ck134($after===L::apply($new,$event)&&$after['government']==='caretaker'&&!isset($after['active']['prime-minister'])&&!L::allows($after,'acct-pm','m-pm',1,'government.coordinate','2027-06-19'),'Caretaker replay and no outgoing legislative authority');
+ck134(!P::automaticAppointmentAllowed($after,'2027-06-21')&&P::automaticAppointmentAllowed($after,'2027-06-22')&&P::supportView($after,'2027-06-19')['counts']['oppose']===0,'Bounded autonomous consultation and stale pledges excluded');
+$after['active']['prime-minister']='m-new';P::endCaretaker($after);
+ck134(!isset($after['fr_v1']['caretaker']),'Successor ends caretaker period');
+// Five annual budget campaigns through the same career adapter. No external
+// forecast or real fiscal observations are inferred from fictional bills.
+$long=$original;
+foreach($long['mandates'] as &$m)$m['expires']='2035-05-14';unset($m);
+$published=0;
+for($year=2028;$year<=2032;$year++){
+    $start=($year-1).'-10-01';$options=F::options($long,$start);
+    $annual=array_values(array_filter($options,fn($x)=>$x['year']===$year));
+    ck134(count($annual)===3,'Annual budget catalogue '.$year);
+    $act($long,$start,'pm','file_budget',$annual[0]['id']);
+    for($stage=0;$stage<6;$stage++){$flow=F::view($long,$start)['flow'];if($flow===null)break;$auto($long,$flow['next_on']);}
+    $b=array_values(array_filter(F::view($long,$year.'-01-01')['bills'],fn($x)=>$x['policy_id']===$annual[0]['id']))[0];
+    ck134(in_array($b['status'],['published','rejected'],true),'Annual procedure terminates '.$year);
+    if($b['status']==='published'){$published++;ck134($b['effective_on']===$year.'-01-01','Annual effective boundary '.$year);}
+}
+ck134(count(F::view($long,'2032-01-01')['bills'])===5,'Five distinct annual budget records');
+echo "PASS France V2 continuity, support and five-year finance procedure ($published published)\n";
 echo "PASS French V1 dissolution, censure, ordinary 49.3, constitutional initiative, finance procedure\n";
