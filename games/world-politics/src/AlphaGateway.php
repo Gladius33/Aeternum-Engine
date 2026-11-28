@@ -178,6 +178,13 @@ final class AlphaGateway
                 catch(\InvalidArgumentException $e){throw new AlphaHttpError(422,'invalid_career_request');}
                 throw new AlphaHttpError(404,'not_found');
             }
+            if($method==='POST'&&preg_match('~^/api/v1/universes/([1-9][0-9]{0,8})/german-budget-draft$~D',$path,$gb)){
+                if(!isset($h['idempotency-key'],$h['if-match']))throw new AlphaHttpError(428,'precondition_required');
+                AlphaAccounts::fields($body,['fiscal_year','receipts_delta_cents','expense_delta_cents','financing_delta_cents']);
+                foreach($body as $v)if(!is_int($v))throw new AlphaHttpError(422,'invalid_german_budget');
+                $r=(new UniverseLobby($this->db()))->germanBudgetDraft($session,(int)$gb[1],$body,$h['idempotency-key'],$h['if-match']);
+                $response=self::ok(202,$r['result']);$response['headers']['ETag']=$r['etag'];return $response;
+            }
             if($method==='POST'&&preg_match('~^/api/v1/universes/([1-9][0-9]{0,8})/budget-scenario$~D',$path,$bs)){
                 if(!isset($h['idempotency-key']))throw new AlphaHttpError(428,'precondition_required');
                 require_once __DIR__.'/NationalBudgetCommands.php';

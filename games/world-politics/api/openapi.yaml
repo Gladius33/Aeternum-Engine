@@ -91,6 +91,42 @@ paths:
         '200': {description: Committed-day national slot roster, pinned historical economic observations, own diplomatic inbox and effective trade scenario projections}
         '404': {description: No current membership or universe}
         '409': {description: World advancing}
+  /universes/{universeNo}/german-budget-draft:
+    post:
+      summary: Current German executive files a federal supplementary bill without certifying or enacting it
+      parameters:
+        - in: path
+          name: universeNo
+          required: true
+          schema: {type: integer, minimum: 1}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, minLength: 12, maxLength: 100}
+        - in: header
+          name: If-Match
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fiscal_year, receipts_delta_cents, expense_delta_cents, financing_delta_cents]
+              properties:
+                fiscal_year: {type: integer}
+                receipts_delta_cents: {type: integer}
+                expense_delta_cents: {type: integer}
+                financing_delta_cents: {type: integer}
+      responses:
+        '202': {description: Federal draft recorded in institutional journal; no fiscal authority or effect}
+        '403': {description: Foreign slot denied}
+        '404': {description: No active membership}
+        '409': {description: Stale, unavailable, unbalanced or unresolved bill}
+        '422': {description: Invalid fields}
+        '428': {description: Preconditions required}
   /universes/{universeNo}/budget-scenario:
     post:
       summary: Schedule an optional fictional executive budget scenario for 365 days in new v4 worlds; not national law

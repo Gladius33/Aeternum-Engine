@@ -19,6 +19,7 @@ require_once __DIR__.'/FrenchSenateCycle.php';
 require_once __DIR__.'/CabinetRequests.php';
 require_once __DIR__.'/FinanceRequests.php';
 require_once __DIR__.'/GermanFederalBudget.php';
+require_once __DIR__.'/GermanBudgetBallot.php';
 
 /**
  * WP05: small deterministic institution/event aggregate. Illustrates exactly
@@ -75,6 +76,7 @@ final class InstitutionalSimulation
         if(array_key_exists('cabinet_requests',$state))$expected[]='cabinet_requests';
         if(array_key_exists('finance_requests',$state))$expected[]='finance_requests';
         if(array_key_exists('german_federal_budget',$state))$expected[]='german_federal_budget';
+        if(array_key_exists('german_budget_ballot',$state))$expected[]='german_budget_ballot';
         $keys=array_keys($state);sort($keys);sort($expected);
         if ($keys!==$expected) throw new \InvalidArgumentException('Invalid institutional snapshot fields');
         $self=new self($state['world_id'],$state['country_code'],$state['day']);
@@ -171,6 +173,8 @@ final class InstitutionalSimulation
                 ||$g['bundestag_seats']!==($state['accountability']['seats']['bundestag']??null))
                 throw new \DomainException('German federal budget institutional scope');
         }
+        if(array_key_exists('german_budget_ballot',$state)&&(!isset($state['german_federal_budget'],$state['electoral'],$state['foreign_recurring'])
+            ||$state['german_budget_ballot']!==GermanBudgetBallot::VERSION))throw new \DomainException('Invalid German budget ballot pin');
         $self->state=$state;
         return $self;
     }
@@ -456,10 +460,12 @@ final class InstitutionalSimulation
         if($this->state['country_code']!=='FR'||isset($this->state['legislation'])||$this->state['events']!==[])throw new \DomainException('Career legislation bootstrap only');
         $l=new BicameralLegislation($this->state['world_id'],$this->state['day']);$l->enablePreciseUnits();$l->enableCareerOrdinary($edition);$this->state['legislation']=$l->snapshot();
     }
-    public function enableGermanFederalBudget():void{
+    public function enableGermanFederalBudget(bool $autonomousBallot=false):void{
         if($this->state['country_code']!=='DE'||isset($this->state['german_federal_budget'])||$this->state['events']!==[])
             throw new \DomainException('German federal budget bootstrap only');
+        if($autonomousBallot&&!isset($this->state['electoral'],$this->state['foreign_recurring']))throw new \DomainException('German ballot requires national electoral clock');
         $this->state['german_federal_budget']=(new GermanFederalBudget($this->state['world_id'],$this->state['day'],$this->state['accountability']['seats']['bundestag']))->snapshot();
+        if($autonomousBallot)$this->state['german_budget_ballot']=GermanBudgetBallot::VERSION;
     }
     public function legislation(string $role,string $action,array $payload,string $commandId):array
     {
@@ -467,7 +473,10 @@ final class InstitutionalSimulation
         if(isset($this->state['german_federal_budget'])){
             if($this->state['legislature']!=='sitting')throw new \DomainException('German legislature not sitting');
             $g=GermanFederalBudget::restore($this->state['german_federal_budget']);
-            if($action==='legislation_draft')$bill=$g->draft($role,$commandId,$payload);
+            if($action==='legislation_draft'){
+                if(($this->state['accountability']['status']??null)!=='in_office')throw new \DomainException('German government cannot file while out of office');
+                $bill=$g->draft($role,$commandId,$payload);
+            }
             elseif($action==='legislation_evidence')$bill=$g->certify($role,$payload);
             else throw new \DomainException('German budget legislative action forbidden');
             $this->state['german_federal_budget']=$g->snapshot();
@@ -591,6 +600,11 @@ final class InstitutionalSimulation
                 $id='auto-formation-'.$attempt['poll_day'];
                 if($attempt['proof']!==null)$this->electoral('constitutional_clerk','electoral_certify',$attempt['proof'],'cert-'.$id);
                 $this->state['events'][]=['id'=>$id,'on'=>$targetDay,'kind'=>'foreign_formation_attempt','actor_role'=>'simulation_clock','result'=>$attempt];
+            }
+        }
+        if(isset($this->state['german_budget_ballot'])){
+            foreach(GermanBudgetBallot::due($this->state) as $e){
+                $this->legislation('legislation_clerk','legislation_evidence',$e,$e['evidence_id']);
             }
         }
         if(isset($this->state['us_presidential']))$this->state=UsPresidentialElection::advance($this->state);

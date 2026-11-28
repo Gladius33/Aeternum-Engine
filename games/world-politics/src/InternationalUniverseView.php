@@ -33,7 +33,7 @@ final class InternationalUniverseView{
                 'fiscal_scenario'=>$national===null?null:NationalEconomicScenario::fiscal($national,$scenario,$gdp),'actor_id'=>$id,'name'=>$actor['label'],'controller'=>$slot['closed_on']!==null?'succession_pending':($slot['account_id']===null?'ai':'human'),
                 'is_you'=>$slot['account_id']===$account,'national_institution_clock'=>$i!==null,'domestic_policy'=>$cc==='FR',
                 'institution'=>$i===null?null:['legislature'=>$i['legislature'],'government_status'=>$i['accountability']['status']??null,'incumbent_reference'=>$i['accountability']['incumbent']??null],
-                ...($cc===$own['country_code']&&isset($i['german_federal_budget'])?['federal_budget_procedure'=>GermanFederalBudget::reference()+['bills'=>array_values($i['german_federal_budget']['bills']),'bundestag_seats'=>$i['german_federal_budget']['bundestag_seats'],'public_player_authority'=>false]]:[]),
+                ...($cc===$own['country_code']&&isset($i['german_federal_budget'])?['federal_budget_procedure'=>GermanFederalBudget::reference()+['bills'=>array_values($i['german_federal_budget']['bills']),'bundestag_seats'=>$i['german_federal_budget']['bundestag_seats'],'public_player_authority'=>($i['accountability']['status']??null)==='in_office'&&$i['legislature']==='sitting','institution_etag'=>'"'.hash('sha256',json_encode($i,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'"','ballot_model'=>isset($i['german_budget_ballot'])?GermanBudgetBallot::reference():null]]:[]),
                 'observations'=>['gdp'=>$gdp,'population'=>$pop,'budget'=>$budget,'gdp_per_capita'=>$perCapita],
                 'foreign_domestic_macro_model'=>false];
         }

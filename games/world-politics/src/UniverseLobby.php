@@ -152,6 +152,27 @@ final class UniverseLobby
             return InternationalUniverseView::build($no,$world,$clock['committed_day'],$u['roster_version'],$s->id,$own,$slots,$bundle,$institutions,$dip,$econ)+( ['game_over'=>(bool)$clock['game_over'],'national_fiscal_ledger'=>NationalFiscalWorldStore::view($this->db,$world,$clock['committed_day'],$own['country_code'])]);
         });
     }
+    public function germanBudgetDraft(AlphaSession $s,int $no,array $body,string $key,string $etag):array{
+        return $this->transaction(function()use($s,$no,$body,$key,$etag){
+            if(!$s->active())throw new AlphaHttpError(401,'authentication_required');
+            $u=$this->query('SELECT world_id FROM wp_universes WHERE universe_no=?',[$no])->fetch(\PDO::FETCH_ASSOC);
+            if($u===false)throw new AlphaHttpError(404,'not_found');
+            $world=$u['world_id'];$clock=$this->lockWorld($world);
+            $slot=$this->query('SELECT country_code,generation FROM wp_universe_slots WHERE world_id=? AND account_id=? AND closed_on IS NULL FOR UPDATE',[$world,$s->id])->fetch(\PDO::FETCH_ASSOC);
+            if($slot===false||$s->role($world)===null)throw new AlphaHttpError(404,'not_found');
+            if($slot['country_code']!=='DE')throw new AlphaHttpError(403,'german_budget_forbidden');
+            if((bool)$clock['game_over'])throw new AlphaHttpError(409,'world_closed');
+            require_once __DIR__.'/GermanBudgetPlayerPrincipal.php';
+            $store=new PdoInstitutionalStore($this->db,new GermanBudgetPlayerPrincipal($this->db,$s,$world,(int)$slot['generation']));
+            try{
+                $r=$store->read($world,'DE');
+                if(!isset($r['state']['german_federal_budget'])||$r['state']['day']!==$clock['committed_day'])
+                    throw new \DomainException('German budget module unavailable');
+                return $store->submitGermanBudgetInUniverseTransaction($world,$body,$key,$etag);
+            }catch(\InvalidArgumentException $e){throw new AlphaHttpError(422,'invalid_german_budget');}
+            catch(\DomainException $e){throw new AlphaHttpError(409,'german_budget_conflict');}
+        });
+    }
     private function create():array
     {
         $bundle=GlobalReferenceBundle::published();$sha=(new PdoGlobalReferenceBundles($this->db))->install($bundle);

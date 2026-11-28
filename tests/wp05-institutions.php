@@ -141,3 +141,15 @@ wp5($r['bill']['status']==='promulgated'&&$r['bill']['effective_on']==='2027-06-
 wp5(InstitutionalSimulation::restore($deBudget->snapshot())->hash()===$deBudget->hash(),'German federal bill exact replay');
 $tamper=$deBudget->snapshot();$tamper['german_federal_budget']['bills']['de-budget-first']['expense_delta_cents']++;
 wp5reject(fn()=>InstitutionalSimulation::restore($tamper),'German federal bill rejects altered derived state');
+
+
+$ballotClass=\Aeternum\WorldPolitics\GermanBudgetBallot::class;
+$scaledSeats=$ballotClass::scale($ballotClass::HISTORICAL,100);
+wp5(array_sum($ballotClass::HISTORICAL)===630&&array_sum($scaledSeats)===100,'German historical election seat normalization');
+$electorate=['seats'=>$scaledSeats,'support'=>['cdu','csu','spd'],'source_day'=>'2025-02-23'];
+$votes=$ballotClass::votes('de-budget-fixture','de-budget-first',$electorate);
+wp5(array_sum($votes)===100&&$votes===$ballotClass::votes('de-budget-fixture','de-budget-first',$electorate),'German simulated ballots deterministic and seat-conserving');
+$draftState=$deBudget->snapshot();$draftState['electoral']=['status'=>'scheduled'];$draftState['foreign_recurring']=['archive'=>[]];
+wp5($ballotClass::electorate($draftState)['kind']==='historical_opening_scenario','German opening historical fixture classification');
+$draftState['accountability']['status']='caretaker';
+wp5($ballotClass::electorate($draftState)===null,'German no automatic vote under caretaker status');

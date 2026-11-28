@@ -121,6 +121,14 @@ final class PdoInstitutionalStore
         $this->careerTransaction=true;
         try{return $this->decide($world,'FR','submit_bill',$payload,$key,$etag);}finally{$this->careerTransaction=false;}
     }
+    /** A fenced managed German slot may file a draft only. Reuse the
+     * existing journal/receipt transaction; no public evidence adapter. */
+    public function submitGermanBudgetInUniverseTransaction(string $world,array $payload,string $key,string $etag):array{
+        if(!$this->pdo->inTransaction()||!($this->auth instanceof GermanBudgetPlayerPrincipal)||$this->careerTransaction)
+            throw new \LogicException('Verified German budget transaction required');
+        $this->careerTransaction=true;
+        try{return $this->decide($world,'DE','legislation_draft',$payload,$key,$etag);}finally{$this->careerTransaction=false;}
+    }
     /**
      * Clock advances require separate trusted, operator-level admission.
      * @return array{status:int,result:array<string,mixed>,etag:string,revision:int}

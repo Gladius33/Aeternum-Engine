@@ -197,7 +197,20 @@ async function internationalDashboard(){
    line($('international-observations'),'Délais du pilote','21 jours de consultation du Bundesrat puis fenêtre de médiation de 21 jours.');
    line($('international-observations'),'Textes enregistrés',String(g.bills.length)+' (Assemblée fictive de '+g.bundestag_seats+' sièges)');
    for(const b of g.bills)line($('international-observations'),'Texte '+b.id,b.status+' — '+b.fiscal_year+' ; sans écriture comptable automatique');
-   line($('international-observations'),'Autorité','Lecture seule dans le navigateur ; médiation, objections et contrôle budgétaire intégral non implémentés.');
+   line($('international-observations'),'Autorité','Dépôt fédéral uniquement ; médiation, objections et contrôle budgétaire intégral non implémentés.');
+   if(g.ballot_model)line($('international-observations'),'Vote','Simulation indépendante sur sièges historiques normalisés ou résultats électoraux du jeu ; aucune prédiction réelle.');
+   if(g.public_player_authority){
+    const form=el('section');form.append(el('h4','Déposer une loi de finances rectificative'));
+    const amount=label=>{const l=el('label',label);const x=el('input');x.type='number';x.step='1';x.min='-100000000000';x.max='100000000000';x.value='0';l.append(x);form.append(l);return x;};
+    const receipts=amount('Variation des recettes (€ entiers)');const expenses=amount('Variation des dépenses (€ entiers)');
+    button(form,'Déposer le projet',async()=>{
+     const r=Number(receipts.value),e=Number(expenses.value);
+     if(!receipts.value||!expenses.value||!Number.isSafeInteger(r)||!Number.isSafeInteger(e)||Math.max(Math.abs(r),Math.abs(e),Math.abs(e-r))>100000000000)throw Error('Montants invalides.');
+     await request('/universes/'+internationalNo+'/german-budget-draft','POST',{fiscal_year:Number(d.day.slice(0,4)),receipts_delta_cents:r*100,expense_delta_cents:e*100,financing_delta_cents:(e-r)*100},g.institution_etag);
+     await internationalDashboard();say('Projet déposé ; aucun budget promulgué.');
+    });
+    $('international-observations').append(form);
+   }
   }
   const ledger=d.national_fiscal_ledger;
   if(ledger){
