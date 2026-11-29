@@ -1,0 +1,51 @@
+name: World Politics concord UI audit
+on:
+  push:
+    branches:
+      - feat/world-politics-wp01-identity-government
+    paths:
+      - games/world-politics/ui/concord/**
+      - games/world-politics/src/FrenchConcordAccession.php
+      - games/world-politics/src/FrenchMovementDocumentReview.php
+      - games/world-politics/data/fr-movement-accession-claims-v1.json
+      - games/world-politics/data/fr-movement-document-coverage-v1.json
+      - tests/wp138-concord-accession.php
+      - tests/wp136-documentary-coverage.php
+      - .github/workflows/world-politics-concord-ui.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshot-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+      - name: Concord path contract
+        run: php tests/wp138-concord-accession.php
+      - name: Documentary coverage still admits nobody
+        run: php tests/wp136-documentary-coverage.php
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install Chromium
+        working-directory: games/world-politics/ui/concord
+        run: |
+          npm init -y >/dev/null
+          npm install --no-fund --no-audit playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Capture and verify screenshots
+        working-directory: games/world-politics/ui/concord
+        run: node audit.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: concord-ui-captures
+          path: games/world-politics/ui/concord/audit-out/*
+          if-no-files-found: error

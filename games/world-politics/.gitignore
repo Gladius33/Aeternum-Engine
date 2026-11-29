@@ -21,3 +21,7 @@ auth.json
 /node_modules/
 __pycache__/
 *.pyc
+/ui/concord/node_modules/
+/ui/concord/audit-out/
+/ui/concord/package.json
+/ui/concord/package-lock.json

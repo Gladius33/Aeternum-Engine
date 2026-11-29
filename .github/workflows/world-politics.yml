@@ -36,6 +36,8 @@ jobs:
         run: php tests/wp135-fr-qualification.php
       - name: Documentary political programme coverage and accession gates
         run: php tests/wp136-documentary-coverage.php
+      - name: Concord accession path
+        run: php tests/wp138-concord-accession.php
       - name: Committed-world programme impact audit and missing-channel checks
         run: php tests/wp137-programme-impact.php
       - name: Political identity domain tests

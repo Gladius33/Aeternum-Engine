@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concorde</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Outfit:wght@400;500;600&display=swap">
+</head>
+<body>
+  <main class="page">
+    <header class="mast">
+      <p class="kicker">World Politics</p>
+      <h1>Concorde</h1>
+      <p class="lede">Le régime simulé ouvre une fenêtre. La durée confère l’office. L’élection n’est pas ce chemin, et la crise ne le donne pas.</p>
+    </header>
+    <div class="layout">
+      <ol class="steps" id="steps"></ol>
+      <section class="board" aria-label="Chemin de concorde">
+        <div class="identity">
+          <div data-seal class="seal" data-state="doctrine"></div>
+          <div>
+            <p class="kicker" data-legitimacy>Doctrine</p>
+            <p class="office" data-office>Aucun office</p>
+          </div>
+        </div>
+        <p class="days" data-days>0<span> / 90 jours</span></p>
+        <dl class="facts">
+          <div><dt>Élection certifiée</dt><dd data-fact="election">non</dd></div>
+          <div><dt>Assemblées</dt><dd data-fact="assemblies">requises</dd></div>
+          <div><dt>Score de carrière</dt><dd data-fact="rank">aucun</dd></div>
+        </dl>
+        <p class="notice" role="status" data-notice></p>
+        <p class="kicker">Faits observés</p>
+        <div class="row" id="world-facts"></div>
+        <p class="hint">Ces faits ne se provoquent pas. Ils se constatent.</p>
+        <div class="row" id="actions"></div>
+        <p class="kicker spaced">Fonctions régaliennes</p>
+        <div class="regalian" id="regalian"></div>
+        <div class="split">
+          <div class="row" id="restore-facts"></div>
+          <div class="row" id="restore-actions"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
