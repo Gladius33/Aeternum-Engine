@@ -116,3 +116,7 @@ ten exact-head workflows, including Browser E2E run 45625210081 and
 G08 artifact 15029740393 is retained by the workflow. Merge
 `118345bb`. Independent human and physical-device acceptance remain
 separate from automated browser qualification.
+
+## Final candidate screenshot follow-up
+
+The F07 exact-main G08 artifact 15060174209 (run 45694890922) contained all three actual district captures. Manual inspection found second-row architectural models overlapping first-row building captions in medieval and industrial and a build-site/label collision in Guild. The final qualification follow-up reserves a non-overlapping slot for each actual building and the build-site affordance, fits model bounds before captions, and adds a real Chromium rectangle-overlap assertion to the existing six viewport measurements. The corrected visual evidence must be inspected after the new CI; older screenshots remain historical, not evidence that the defect is resolved.

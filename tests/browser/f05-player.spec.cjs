@@ -218,16 +218,20 @@ for(const [pack,give,want] of fixtures)test('F05 '+pack+' independent players, a
                     return under.map((v,i)=>c[i]*c[3]+v*(1-c[3]));
                 };
                 const contrast=buttons.map(b=>{const style=getComputedStyle(b),f=luminance(color(style.color).slice(0,3)),bg=luminance(background(b));return (Math.max(f,bg)+.05)/(Math.min(f,bg)+.05);});
+                const captions=[...scene.querySelectorAll('[data-district-caption]')].map(n=>n.getBoundingClientRect());
+                const models=[...scene.querySelectorAll('[data-district-building] > .ambience-lit-model')].map(n=>n.getBoundingClientRect());
+                const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;
+                const occludedCaptions=captions.filter(c=>models.some(m=>overlap(c,m))).length;
                 const intervals=[];let last=await new Promise(requestAnimationFrame);
                 for(let i=0;i<30;i++){const now=await new Promise(requestAnimationFrame);intervals.push(now-last);last=now;}
                 intervals.sort((a,b)=>a-b);
                 return {nodes:scene.querySelectorAll('*').length,frameP95Ms:intervals[Math.ceil(intervals.length*.95)-1],
                     overflow:document.documentElement.scrollWidth>innerWidth,minNavHeight:Math.min(...buttons.map(b=>b.getBoundingClientRect().height)),
-                    minNavContrast:Math.min(...contrast),badBadges:[...scene.querySelectorAll('.scene-level-seal,.scene-level-badge')].filter(n=>getComputedStyle(n).display!=='none').length};
+                    minNavContrast:Math.min(...contrast),occludedCaptions,badBadges:[...scene.querySelectorAll('.scene-level-seal,.scene-level-badge')].filter(n=>getComputedStyle(n).display!=='none').length};
             });
             expect(sample.overflow).toBe(false);expect(sample.nodes).toBeLessThan(10000);
             expect(sample.frameP95Ms).toBeLessThan(250);expect(sample.minNavHeight).toBeGreaterThanOrEqual(44);
-            expect(sample.minNavContrast).toBeGreaterThanOrEqual(4.5);expect(sample.badBadges).toBe(0);
+            expect(sample.minNavContrast).toBeGreaterThanOrEqual(4.5);expect(sample.badBadges).toBe(0);expect(sample.occludedCaptions).toBe(0);
             const started=Date.now();await nav(a,'objectives');
             const navMs=Date.now()-started;expect(navMs).toBeLessThan(30000);
             await expect(a.locator('[data-campaign-victory=true]')).toBeVisible();

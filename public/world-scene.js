@@ -1233,14 +1233,17 @@
         districtSvg.dataset.builtCount=String(owned.filter(b=>(details.get(b.id)?.level??0)>0).length);
         const cols=mobile?2:3,spacing=w/(cols+0.15);
         const rows=Math.max(1,Math.ceil(visible.length/cols));
+        const buildPlot=!visible.length||Boolean(selectedGame&&visible.length<limit);
+        const slots=!classic&&selectedGame?window.AeternumArt.districtSlots(w,h,mobile,visible.length+Number(buildPlot)):null;
         // A shared approach through the visual district replaces isolated floating platforms.
         // It is an illustration of the placement layout, not a server route or an economic link.
         if(visible.length){
             const approach=el('g',{'aria-hidden':'true','pointer-events':'none'},districtSvg);
             const road=theme==='medieval'?'#a88d60':theme==='industrial'?'#424e53':'#b59060';
             const edge=theme==='medieval'?'#d4bc82':theme==='industrial'?'#a5aca4':'#e0c294';
-            for(let row=0;row<rows;row++){
-                const yy=h*(rows===1?.57:.43)+row*(h*.30/Math.max(1,rows-1))+spacing*.19;
+            const roadRows=slots?[...new Map(slots.map(slot=>[slot.row,slot])).values()]:Array.from({length:rows},(_,row)=>({y:h*(rows===1?.57:.43)+row*(h*.30/Math.max(1,rows-1)),captionOffset:spacing*.23}));
+            for(const slot of roadRows){
+                const yy=slot.y+slot.captionOffset*.82;
                 const d='M'+(w*.05)+' '+(yy+9)+' Q'+w*.48+' '+(yy-7)+' '+w*.95+' '+(yy+9);
                 path(approach,d,'none',{stroke:edge,'stroke-width':mobile?24:39,'stroke-linecap':'round','stroke-opacity':.8});
                 path(approach,d,'none',{stroke:road,'stroke-width':mobile?19:32,'stroke-linecap':'round'});
@@ -1250,10 +1253,13 @@
         }
         visible.forEach((b,i)=>{
             const row=Math.floor(i/cols),col=i%cols;
-            const x=w/2+(col-(Math.min(cols,visible.length-row*cols)-1)/2)*spacing,y=h*(rows===1?.57:.43)+row*(h*.30/Math.max(1,rows-1));
+            const slot=slots?.[i];
+            const x=slot?.x??(w/2+(col-(Math.min(cols,visible.length-row*cols)-1)/2)*spacing),y=slot?.y??(h*(rows===1?.57:.43)+row*(h*.30/Math.max(1,rows-1)));
+            const captionOffset=slot?.captionOffset??spacing*.23;
             const d=details.get(b.id),scale=mobile?(visible.length===1?1.85:1.28):(visible.length===1?2.55:1.85);
             const plot=el('g',{transform:'translate('+x+' '+y+')',class:'district-building',tabindex:0,role:'button','aria-label':buildingName(b)+' · '+(d?t('level')+' '+d.level+' · '+t(d.pending?'pending':d.level===0?'foundation':'ready'):t('planned')),'aria-pressed':'false','data-district-building':b.id,'data-district-level':d?.level??'unknown'},districtSvg);
-            const hit=rect(plot,-spacing*.42,-spacing*.43,spacing*.84,spacing*.69,'transparent',{rx:12,class:'architectural-plot-hit'});
+            const hitTop=slot?.top??-spacing*.43;
+            const hit=rect(plot,-spacing*.42,hitTop,spacing*.84,slot?captionOffset+36-hitTop:spacing*.69,'transparent',{rx:12,class:'architectural-plot-hit'});
             hit.setAttribute('aria-hidden','true');
             ellipse(plot,spacing*.055,spacing*.065,spacing*.44,spacing*.17,'#14252255');
             const land=theme==='medieval'?['#a3a36c','#758555']:theme==='industrial'?['#abb2ad','#68767b']:['#dfc18e','#b18a59'];
@@ -1262,7 +1268,7 @@
             const art=el('g',{transform:'scale('+scale+')',class:'ambience-lit-model'},plot);model(art,b.type,d);
             // Signal only authoritative building stages, with distinct silhouettes
             // and an animated pending ring that does not imply completion.
-            const marker=el('g',{transform:'translate('+(-spacing*.32)+' '+(spacing*.23+15)+') scale(.69)','aria-hidden':'true','pointer-events':'none',class:'district-stage-marker','data-stage':!d?'unknown':d.pending?'pending':d.level>0?'built':'foundation'},plot);
+            const marker=el('g',{transform:'translate('+(-spacing*.32)+' '+(captionOffset+15)+') scale(.69)','aria-hidden':'true','pointer-events':'none',class:'district-stage-marker','data-stage':!d?'unknown':d.pending?'pending':d.level>0?'built':'foundation'},plot);
             ellipse(marker,0,2,14,13,'#101b24e8',{stroke:'#d5c89f','stroke-width':1.2});
             if(d?.pending){
                 const ring=ellipse(marker,0,2,10,9,'none',{stroke:'#ffd081','stroke-width':2,'stroke-dasharray':'9 5'});ring.setAttribute('class','district-pending-ring');
@@ -1305,22 +1311,33 @@
                 const annex=el('g',{transform:'translate('+(-spacing*.29)+' 12) scale(.48)'},plot);
                 model(annex,b.type,{level:1,pending:null});
             }
-            rect(plot,-spacing*.41,spacing*.23,spacing*.82,36,'#14232bea',{rx:8,stroke:p[2]});
-            el('text',{x:spacing*.055,y:spacing*.23+14,'text-anchor':'middle',class:'district-label'},plot,buildingName(b));
-            el('text',{x:spacing*.055,y:spacing*.23+27,'text-anchor':'middle',class:'district-subheading'},plot,d?t('level')+' '+d.level+' · '+t(d.pending?'pending':d.level===0?'foundation':'ready'):t('planned'));
+            if(slot){
+                // getBBox is in the model's own coordinates, before its scale.
+                // Fit after adding the actual model, props and action vignette.
+                const fitted=window.AeternumArt.fitDistrictArt(art.getBBox(),slot,scale);
+                if(fitted)art.setAttribute('transform','translate('+fitted.x+' '+fitted.y+') scale('+fitted.scale+')');
+            }
+            const caption=el('g',{'data-district-caption':'true'},plot);
+            rect(caption,-spacing*.41,captionOffset,spacing*.82,36,'#14232bea',{rx:8,stroke:p[2]});
+            el('text',{x:spacing*.055,y:captionOffset+14,'text-anchor':'middle',class:'district-label'},caption,buildingName(b));
+            el('text',{x:spacing*.055,y:captionOffset+27,'text-anchor':'middle',class:'district-subheading'},caption,d?t('level')+' '+d.level+' · '+t(d.pending?'pending':d.level===0?'foundation':'ready'):t('planned'));
             // Place one stage marker in the caption, above its background.
             // Full-size architecture retains its own level badges elsewhere.
-            plot.append(marker);
+            caption.append(marker);
             el('title',{},plot,buildingName(b));
             const choose=()=>select('building',b.id);
             plot.addEventListener('click',choose);plot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
         });
-        if(!visible.length||selectedGame&&visible.length<limit){
-            const x=visible.length?w*.84:w/2,y=visible.length?h*.79:h*.61;
+        if(buildPlot){
+            const slot=slots?.[visible.length];
+            const x=slot?.x??(visible.length?w*.84:w/2),y=slot?.y??(visible.length?h*.79:h*.61);
             const site=catalogue.sites.find(s=>s.territory_id===districtId);
             const attrs={transform:'translate('+x+' '+y+')'};
             if(site)Object.assign(attrs,{role:'button',tabindex:0,'aria-label':t('chooseBuild'),'data-district-site':'approved',class:'district-building'});
-            if(visible.length)attrs.transform+=' scale('+(mobile?.53:.72)+')';
+            if(slot){
+                const scale=Math.min(visible.length?(mobile?.53:.72):1,slot.halfWidth/94,(slot.bottom-slot.top)/114);
+                attrs.transform+=' translate(0 '+(Math.max(slot.top+42*scale,Math.min(0,slot.bottom-64*scale)))+') scale('+scale+')';
+            }else if(visible.length)attrs.transform+=' scale('+(mobile?.53:.72)+')';
             const plot=el('g',attrs,districtSvg);
             ellipse(plot,0,7,91,42,'#192d2e50');
             poly(plot,'-85,0 0,-40 85,0 0,40',theme==='medieval'?'#9a9d67':theme==='industrial'?'#929e9e':'#cda976',p[2]);

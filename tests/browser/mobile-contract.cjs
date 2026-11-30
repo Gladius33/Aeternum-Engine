@@ -56,3 +56,27 @@ event('pointerup',1,50,100);event('pointercancel',2,250,100);
 assert.equal(event('click',2,250,100).prevented,true);
 g.destroy();assert.equal(listeners.size,0);assert.equal(frames.size,0);
 console.log('G21: 100 identical scene updates reused; invalidation, account scope, tap, frame coalescing, pinch, click suppression and cleanup passed.');
+
+ // F07 visual regression: both viewports, all supported page sizes and
+ // exaggerated model extents. A fitted model stays above its own caption
+ // and in its row, which prevents occluding a previous row's caption.
+for(const [w,h,mobile,max] of [[900,510,false,6],[360,490,true,4]]){
+    for(let n=1;n<=max;n++){
+        const slots=art.districtSlots(w,h,mobile,n);
+        assert.equal(slots.length,n);
+        for(const slot of slots){
+            const bounds={x:-82,y:-105,width:170,height:141};
+            const fit=art.fitDistrictArt(bounds,slot,2.55);
+            assert.equal(Boolean(fit),true);
+            const epsilon=1e-8;
+            assert.equal(fit.x+bounds.x*fit.scale>=-slot.halfWidth-epsilon,true);
+            assert.equal(fit.x+(bounds.x+bounds.width)*fit.scale<=slot.halfWidth+epsilon,true);
+            assert.equal(fit.y+bounds.y*fit.scale>=slot.top-epsilon,true);
+            assert.equal(fit.y+(bounds.y+bounds.height)*fit.scale<=slot.bottom+epsilon,true);
+            assert.equal(slot.y+slot.captionOffset+36<=h-56,true);
+            for(const prior of slots.filter(p=>p.row<slot.row))
+                assert.equal(slot.y+slot.top>=prior.y+prior.captionOffset+36,true);
+        }
+    }
+}
+console.log('Final qualification: 10 district layouts, oversized model fit and caption clearance passed.');
