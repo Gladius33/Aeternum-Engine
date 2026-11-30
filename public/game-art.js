@@ -419,5 +419,28 @@
             draw();previous=signature;draws++;return true;
         },invalidate(){previous=null;},stats:()=>({draws,hits})});
     }
-    window.AeternumArt=Object.freeze({create,camera,gestures,renderGate,version:3});
+    // Reserve non-overlapping rows for models and their captions. The
+    // authoritative construction state and map topology are untouched.
+    function districtSlots(w,h,mobile,count){
+        if(!Number.isFinite(w)||!Number.isFinite(h)||w<300||h<400||!Number.isSafeInteger(count)||count<1||count>(mobile?4:6))throw RangeError('Invalid district geometry');
+        const cols=mobile?2:3,spacing=w/(cols+.15),rows=Math.ceil(count/cols);
+        const top=mobile?120:72,bottom=h-56,step=(bottom-top)/rows;
+        return Array.from({length:count},(_,i)=>{
+            const row=Math.floor(i/cols),col=i%cols;
+            const x=w/2+(col-(Math.min(cols,count-row*cols)-1)/2)*spacing;
+            const rowTop=top+row*step,rowBottom=rowTop+step;
+            const captionOffset=spacing*(rows>1?.15:.23);
+            const y=rows===1?Math.min(h*.57,rowBottom-42-captionOffset):rowBottom-42-captionOffset;
+            return Object.freeze({x,y,row,spacing,captionOffset,top:rowTop+6-y,bottom:captionOffset-6,halfWidth:spacing*.40});
+        });
+    }
+    function fitDistrictArt(bounds,slot,maxScale){
+        if(!bounds||![bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<=0||bounds.height<=0||!Number.isFinite(maxScale)||maxScale<=0)return null;
+        const scale=Math.min(maxScale,slot.halfWidth*2/bounds.width,(slot.bottom-slot.top)/bounds.height);
+        if(!Number.isFinite(scale)||scale<=0)return null;
+        const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+        return Object.freeze({scale,x:clamp(0,-slot.halfWidth-bounds.x*scale,slot.halfWidth-(bounds.x+bounds.width)*scale),
+            y:clamp(0,slot.top-bounds.y*scale,slot.bottom-(bounds.y+bounds.height)*scale)});
+    }
+    window.AeternumArt=Object.freeze({create,camera,gestures,renderGate,districtSlots,fitDistrictArt,version:4});
 })();

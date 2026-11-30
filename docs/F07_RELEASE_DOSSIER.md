@@ -95,6 +95,8 @@ as a release package. Artifacts can expire, and the API can be unavailable;
 do not synthesize missing evidence. Re-run the specific eligible workflow
 and check its latest status before recollecting.
 
+The distribution artifact preserves the Actions upload directory layout: the build report is at its root and the archive and checksum are in `f06-dist-a/`. The collector records their verified relative paths. Do not flatten or substitute this artifact.
+
 The collector does not independently authenticate a downloaded file beyond
 GitHub artifact provenance and checksum consistency, nor certify that
 test code is correct. Review actual run logs, source and evidence and
