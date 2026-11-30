@@ -81,6 +81,26 @@ final class F07Dossier
             'restored_rows'=>$distribution['fingerprintedRows'],'games'=>array_column($games,'pack'),
             'npm_vulnerabilities'=>$v];
     }
+    /** Verify the actual upload-artifact layout; archive and sidecar must
+     * be regular files in the same fixed directory, not arbitrary paths. */
+    public static function package(string $directory,string $main,array $build):array
+    {
+        self::sha($main);
+        $name='aeternum-'.substr($main,0,12).'.tar.gz';
+        $folder=$directory.'/f06-dist-a';
+        $archive=$folder.'/'.$name;
+        $sidecar=$archive.'.sha256';
+        self::require(is_dir($directory)&&!is_link($directory)&&is_dir($folder)&&!is_link($folder),'Missing distribution artifact directory');
+        self::require(($build['sourceSha']??null)===$main&&($build['artifact']??null)===$name
+            &&($build['scope']??null)==='private-offline-package'
+            &&is_string($build['sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$build['sha256'])===1
+            &&is_file($archive)&&!is_link($archive)
+            &&hash_file('sha256',$archive)===$build['sha256'],'Exact-main package checksum mismatch');
+        self::require(is_file($sidecar)&&!is_link($sidecar)&&filesize($sidecar)<=256,'Missing or invalid archive sidecar');
+        $contents=file_get_contents($sidecar);
+        self::require(is_string($contents)&&trim($contents)===$build['sha256'].'  '.$name,'Archive sidecar mismatch');
+        return ['archive'=>'f06-dist-a/'.$name,'sidecar'=>'f06-dist-a/'.$name.'.sha256'];
+    }
     public static function draft(string $main,array $ci):array
     {
         self::sha($main);
@@ -151,12 +171,7 @@ if(isset($_SERVER['SCRIPT_FILENAME'])&&realpath($_SERVER['SCRIPT_FILENAME'])===_
         }
         $package=$dest.'/f06-distribution-evidence';
         $build=f07Read($package.'/f06-build-a.json');
-        $name='aeternum-'.substr($main,0,12).'.tar.gz';
-        F07Dossier::require(($build['sourceSha']??null)===$main&&($build['artifact']??null)===$name
-            &&is_file($package.'/'.$name)&&!is_link($package.'/'.$name)
-            &&hash_file('sha256',$package.'/'.$name)===($build['sha256']??null),'Exact-main package checksum mismatch');
-        $sidecar=file_get_contents($package.'/'.$name.'.sha256');
-        F07Dossier::require(is_string($sidecar)&&trim($sidecar)===$build['sha256'].'  '.$name,'Archive sidecar mismatch');
+        $layout=F07Dossier::package($package,$main,$build);
         $summary=F07Dossier::reports($main,f07Read($dest.'/f02-capacity-evidence/f02-capacity.json'),
             f07Read($dest.'/f03-resilience-evidence/f03-resilience.json'),f07Read($package.'/f06-distribution.json'),
             f07Read($dest.'/g08-local-game-screenshots/f07-browser-evidence.json'),
@@ -166,7 +181,7 @@ if(isset($_SERVER['SCRIPT_FILENAME'])&&realpath($_SERVER['SCRIPT_FILENAME'])===_
         $draft=F07Dossier::draft($main,$push);
         F07Dossier::require(!M13Gate::verify($draft,$main)['metadata_complete'],'Draft must never authorize release');
         $dossier=['status'=>'automated_evidence_collected','release_authorized'=>false,'candidate'=>$candidate,'main'=>$main,
-            'pr_ci'=>$pr,'main_ci'=>$push,'package'=>$build,'measurements'=>$summary,
+            'pr_ci'=>$pr,'main_ci'=>$push,'package'=>$build+['paths'=>$layout],'measurements'=>$summary,
             'remaining_review'=>['independent security review','target load budget and authorized staging',
                 'physical devices and accessibility','operator signoff and publication decision']];
         foreach(['dossier.json'=>$dossier,'unsigned-review.json'=>$draft] as $file=>$data)

@@ -67,4 +67,33 @@ f07Check(!M13Gate::verify($draft,$sha)['metadata_complete']
     &&!in_array(true,$draft['checks'],true)&&$draft['signoff']['operator']===null,'green CI cannot sign or authorize release');
 $foreign=F07Dossier::draft($other,$ci);
 f07Check($foreign['gates']['G09']['evidence']===[],'cannot reuse evidence under different candidate SHA');
+// Match the actual Actions upload layout: build JSON at artifact root,
+ // archive and checksum under f06-dist-a/. This fixture is not a release.
+$dir=sys_get_temp_dir().'/f07-package-'.bin2hex(random_bytes(8));
+mkdir($dir,0700);mkdir($dir.'/f06-dist-a',0700);
+$name='aeternum-'.substr($sha,0,12).'.tar.gz';
+$archive=$dir.'/f06-dist-a/'.$name;
+$sidecar=$archive.'.sha256';
+try{
+    file_put_contents($archive,'synthetic archive bytes');
+    $build=['sourceSha'=>$sha,'artifact'=>$name,'sha256'=>hash_file('sha256',$archive),'scope'=>'private-offline-package'];
+    file_put_contents($sidecar,$build['sha256'].'  '.$name.PHP_EOL);
+    f07Check(F07Dossier::package($dir,$sha,$build)['archive']==='f06-dist-a/'.$name,'actual nested artifact layout');
+    f07Reject(fn()=>F07Dossier::package($dir,$other,$build),'foreign package SHA rejected');
+    file_put_contents($archive,'tampered');
+    f07Reject(fn()=>F07Dossier::package($dir,$sha,$build),'modified archive rejected');
+    file_put_contents($archive,'synthetic archive bytes');
+    file_put_contents($sidecar,$build['sha256'].'  other.tar.gz'.PHP_EOL);
+    f07Reject(fn()=>F07Dossier::package($dir,$sha,$build),'wrong sidecar filename rejected');
+    unlink($sidecar);
+    f07Reject(fn()=>F07Dossier::package($dir,$sha,$build),'missing sidecar rejected');
+    rename($archive,$dir.'/'.$name);
+    f07Reject(fn()=>F07Dossier::package($dir,$sha,$build),'incorrect flattened layout rejected');
+    rename($dir.'/'.$name,$archive);
+    symlink($archive,$sidecar);
+    f07Reject(fn()=>F07Dossier::package($dir,$sha,$build),'sidecar symlink rejected');
+}finally{
+    foreach([$sidecar,$archive,$dir.'/'.$name] as $file)if(is_file($file)||is_link($file))unlink($file);
+    rmdir($dir.'/f06-dist-a');rmdir($dir);
+}
 echo "F07 synthetic dossier contract passed; no operator approval.\n";
